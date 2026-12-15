@@ -5,6 +5,7 @@
 
 ## 실행
 
+- 바로 해 보기: https://yoochoyoon.github.io/japanese-typing/ (GitHub Pages)
 - `app/index.html`을 브라우저로 열면 바로 실행돼요. 서버도 설치도 필요 없어요.
 - 한 파일로 묶은 버전은 `app/dist/typing.html`이에요. `python app/build.py`로 다시 만들어요.
 - 기록은 그 브라우저의 localStorage에만 저장돼요. 환경 설정의 "백업 코드"로 다른 기기로 옮길 수 있어요.
