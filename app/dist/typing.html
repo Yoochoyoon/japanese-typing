@@ -690,10 +690,44 @@ body { margin: 0; }
   function dayKey(d) { d = d || new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
   /* ---------- AI (아티팩트의 sample 기능. 가장 저렴한 'quick' 등급만 사용) ---------- */
   var AI = null;
-  function aiShown() { return !!(window.claude && window.claude.use); }   // 로컬 테스트처럼 없는 환경에서는 버튼을 숨긴다
+  /* 아티팩트 안에서는 window.claude(sample)를 쓰고, 그 밖(GitHub Pages 등)에서는 사용자가 넣은 Anthropic API 키로 직접 부른다.
+     키는 백업 코드에 섞이지 않도록 S가 아닌 별도 localStorage 칸에 둔다. */
+  var KEY_LS = 'jp-typing-apikey', API_MODEL = 'claude-haiku-5-5';   // 가장 저렴한 모델
+  function hasSample() { return !!(window.claude && window.claude.use); }
+  function apiKey() { try { return localStorage.getItem(KEY_LS) || ''; } catch (e) { return ''; } }
+  function aiShown() { return hasSample() || !!apiKey(); }   // 둘 다 없으면 AI 버튼을 숨긴다
   function aiAuto() { return aiShown() && S.settings.ai !== false; }      // 기본은 자동. 통계 탭에서 끌 수 있다
   function aiGet() { if (!AI) AI = Promise.resolve(window.claude.use('sample')).then(function (s) { return s || null; }, function () { return null; }); return AI; }
+  function apiCall(prompt, json) {
+    var p = json ? prompt + '\n\n답은 JSON 하나만 출력하라. 코드 블록(```)이나 설명 문장을 붙이지 마라.' : prompt;
+    return fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-api-key': apiKey(), 'anthropic-version': '2026-10-21',
+        'anthropic-dangerous-direct-browser-access': 'true' },
+      body: JSON.stringify({ model: API_MODEL, max_tokens: 16000, output_config: { effort: 'low' },
+        messages: [{ role: 'user', content: p }] })
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (d) {
+        if (!r.ok) {
+          var m = (d.error && d.error.message) || '';
+          throw r.status === 401 ? { message: 'API 키가 맞지 않아요. 환경 설정에서 다시 넣어 주세요.' }
+            : r.status === 429 ? { code: 'rate_limited' }
+            : /credit/i.test(m) ? { message: 'Anthropic 계정의 크레딧이 부족해요.' }
+            : { message: 'AI 호출에 실패했어요 (' + r.status + ') ' + m };
+        }
+        if (d.stop_reason === 'refusal') throw { message: 'AI가 이 요청에 답하지 않았어요.' };
+        var t = (d.content || []).filter(function (b) { return b.type === 'text'; }).map(function (b) { return b.text; }).join('');
+        if (!json) return t;
+        var a = t.search(/[\[{]/), z = Math.max(t.lastIndexOf('}'), t.lastIndexOf(']'));
+        try { return JSON.parse(t.slice(a, z + 1)); } catch (e) { throw { message: 'AI 답을 읽지 못했어요. 다시 시도해 보세요.' }; }
+      });
+    }, function () { throw { message: '인터넷 연결을 확인해 주세요.' }; });
+  }
   function aiCall(prompt, json) {
+    if (!hasSample()) {
+      if (!apiKey()) return Promise.reject({ message: '이 환경에서는 AI를 쓸 수 없어요. 환경 설정에서 API 키를 넣어 주세요.' });
+      return apiCall(prompt, json);
+    }
     return aiGet().then(function (s) {
       if (!s) throw { message: '이 환경에서는 AI를 쓸 수 없어요.' };
       var o = { modelTier: 'quick' };
@@ -1829,6 +1863,31 @@ body { margin: 0; }
     return h + '</div>';
   }
 
+  function aiKeyCardHtml() {
+    if (hasSample()) return '';   // 아티팩트 안에서는 키가 필요 없다
+    var k = apiKey();
+    return '<div class="card" style="margin-top:16px"><h2>AI 연결 (내 API 키)</h2>' +
+      '<p class="hint">여기서는 Claude 아티팩트처럼 AI가 바로 연결되지 않아요. Anthropic API 키(console.anthropic.com에서 발급)를 넣으면 AI 기능이 켜져요. ' +
+      '가장 저렴한 모델(Claude Haiku 5.5)을 쓰고, 요금은 그 키의 계정에 청구돼요. 키는 이 브라우저에만 저장되고 백업 코드에는 들어가지 않아요. 공용 PC에서는 쓰지 마세요.</p>' +
+      (k ? '<p>연결됨: <code>' + esc(k.slice(0, 10)) + '…' + esc(k.slice(-4)) + '</code></p><div class="row"><button class="btn sm" id="keyTest">연결 확인</button> <button class="btn sm" id="keyDel">키 지우기</button></div>'
+         : '<div class="row"><input type="password" id="keyIn" placeholder="sk-ant-..." autocomplete="off" style="flex:1;min-width:0"> <button class="btn sm primary" id="keySave">저장</button></div>') +
+      '<p class="hint" id="keyMsg" role="status"></p></div>';
+  }
+  function bindAiKey() {
+    var sv = $('#keySave'), del = $('#keyDel'), ts = $('#keyTest'), msg = $('#keyMsg');
+    if (sv) sv.onclick = function () {
+      var v = $('#keyIn').value.trim();
+      if (!/^sk-ant-/.test(v)) { msg.textContent = 'sk-ant- 로 시작하는 키를 넣어 주세요.'; return; }
+      localStorage.setItem(KEY_LS, v); renderSettings(); toast('API 키를 저장했어요.');
+      var b = $('#keyTest'); if (b) b.click();
+    };
+    if (del) del.onclick = function () { localStorage.removeItem(KEY_LS); renderSettings(); toast('API 키를 지웠어요.'); };
+    if (ts) ts.onclick = function () {
+      ts.disabled = true; msg.textContent = '확인 중…';
+      aiCall('「猫」의 한국어 뜻을 한 낱말로만 답해.').then(function (t) { msg.textContent = '연결됐어요. AI 답: ' + t.trim().slice(0, 30); },
+        function (e) { msg.textContent = aiErr(e); }).then(function () { ts.disabled = false; });
+    };
+  }
   function aiCardHtml() {
     if (!aiShown()) return '';
     return '<div class="card" style="margin-top:16px"><h2>AI 도우미</h2>' +
@@ -2628,7 +2687,7 @@ body { margin: 0; }
       '<label class="row"><input type="checkbox" id="sBgm"' + (bgmOn() ? ' checked' : '') + '> 배경음악 켜기 (8비트 · 놀이에서는 빠르게)</label>' +
       '<label class="row" style="justify-content:space-between"><span>배경음악 크기</span><input type="range" id="sBgmVol" min="0" max="100" value="' + (S.settings.bgmVol === undefined ? 35 : S.settings.bgmVol) + '" style="width:160px"></label>' +
       '<div class="row"><button class="btn" id="sTry">들어 보기</button></div></div></div></div>' +
-      '<div>' + aiCardHtml().replace('margin-top:16px', 'margin-top:0') + backupCardHtml() +
+      '<div>' + (aiKeyCardHtml() + aiCardHtml()).replace('margin-top:16px', 'margin-top:0') + backupCardHtml() +
       '<div class="card" style="margin-top:16px"><h2>도움말</h2><button class="btn" data-go="help">일본어 입력 방법 (윈도우)</button></div></div></div>';
     function clampSet(id, key, min, max, def) {
       $('#' + id).onchange = function () { var v = Math.max(min, Math.min(max, parseInt(this.value, 10) || def)); this.value = v; S.settings[key] = v; save(); };
@@ -2645,7 +2704,7 @@ body { margin: 0; }
     $('#sBgmVol').oninput = function () { S.settings.bgmVol = +this.value; bgmSetVol(); };
     $('#sBgmVol').onchange = function () { S.settings.bgmVol = +this.value; save(); };
     $('#sTry').onclick = function () { ['key', 'key-up', 'key', 'key-up', 'key-space', 'ok', 'bad', 'gem'].forEach(function (n, i) { setTimeout(function () { sfx(n); }, i * 170); }); };
-    bindBackup();
+    bindBackup(); bindAiKey();
     var ai = $('#aiAuto'); if (ai) ai.onchange = function () { S.settings.ai = this.checked; save(); };
   }
 
