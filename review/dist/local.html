@@ -1,0 +1,441 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+</head>
+<body>
+<title>언어공부 타자연습 시안 검토</title>
+<style>
+:root{
+  --bg:#f6f4ef;--panel:#ffffff;--sheet:#faf8f4;--line:#dcd6ca;--fg:#1f1d1a;--dim:#5f594f;--faint:#8d8679;
+  --accent:#1f7a5c;--accent-bg:#e3f2ec;--accent-fg:#ffffff;
+  --warn:#9a6700;--warn-bg:#fff4d6;--ask:#b3261e;--ask-bg:#fdeceb;--chg-bg:#fff9e6;
+  --shadow:0 1px 2px rgba(0,0,0,.06);
+  --sans:system-ui,-apple-system,"Segoe UI","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#141312;--panel:#1d1b19;--sheet:#252220;--line:#3a3632;--fg:#ece7de;--dim:#b0a898;--faint:#7d7669;
+  --accent:#6fcfa8;--accent-bg:#17352b;--accent-fg:#0d1f18;
+  --warn:#f2cc60;--warn-bg:#33290f;--ask:#ff8a80;--ask-bg:#3a1a18;--chg-bg:#2b2616;
+  --shadow:none;
+}}
+:root[data-theme="dark"]{
+  --bg:#141312;--panel:#1d1b19;--sheet:#252220;--line:#3a3632;--fg:#ece7de;--dim:#b0a898;--faint:#7d7669;
+  --accent:#6fcfa8;--accent-bg:#17352b;--accent-fg:#0d1f18;
+  --warn:#f2cc60;--warn-bg:#33290f;--ask:#ff8a80;--ask-bg:#3a1a18;--chg-bg:#2b2616;
+  --shadow:none;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 var(--sans);overflow-x:hidden;word-break:keep-all;overflow-wrap:anywhere}
+button,select,textarea,input{font:inherit;color:inherit}
+button{font-size:14px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer;min-height:38px}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);color:var(--accent-fg);border-color:var(--accent);font-weight:700}
+button.armed{border-color:var(--ask);color:var(--ask)}
+button:disabled{opacity:.6;cursor:default}
+header{position:sticky;top:0;z-index:40;background:var(--bg);border-bottom:1px solid var(--line);padding:8px 16px;display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center}
+header h1{font-size:16px;margin:0;font-weight:700;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#meta{flex-basis:100%;display:flex;flex-wrap:wrap;gap:2px 12px;font-size:12.5px;color:var(--dim)}
+#status.dirty{color:var(--warn)}#status.ok{color:var(--accent)}#status.err{color:var(--ask)}
+.wrap{max-width:1180px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr)}
+aside{display:none}
+main{min-width:0;padding:18px 16px 40px}
+@media (min-width:960px){
+  .wrap{grid-template-columns:290px minmax(0,1fr)}
+  aside{display:block;position:sticky;top:76px;align-self:start;max-height:calc(100vh - 84px);overflow:auto;padding:14px 4px 30px 16px}
+  main{padding:20px 24px 60px;max-width:880px}
+}
+.grp{font-size:12px;color:var(--faint);margin:14px 0 4px;font-weight:600}
+.grp:first-child{margin-top:0}
+a.it{display:flex;gap:8px;align-items:baseline;padding:7px 10px;border-radius:8px;color:var(--fg);text-decoration:none;font-size:14.5px;border:1px solid transparent}
+a.it:hover{border-color:var(--line)}
+a.it.cur{background:var(--accent-bg);border-color:var(--accent)}
+a.it .no{color:var(--faint);font-family:var(--mono);font-size:12px;flex:none;min-width:1.6em}
+a.it .tt{flex:1;min-width:0}
+a.it .mk{flex:none;font-size:13px;white-space:nowrap}
+.m-pick{color:var(--accent)}.m-redo{color:var(--warn)}.m-ask{color:var(--ask)}.m-none{color:var(--faint)}.m-note{color:var(--dim)}
+.ovlist a.it{background:var(--panel);border-color:var(--line);margin-bottom:6px;padding:10px 12px}
+.ovlist a.it .sm{display:block;font-size:12.5px;color:var(--dim)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--dim);margin:8px 0 16px}
+.intro{color:var(--dim);margin:0 0 10px;white-space:pre-wrap}
+h2{font-size:21px;line-height:1.35;margin:0 0 4px}
+.sub{font-size:12.5px;color:var(--faint);margin:0 0 12px}
+h3{font-size:13.5px;color:var(--dim);font-weight:600;margin:20px 0 6px}
+.box{border-radius:8px;padding:12px 14px;margin:0 0 12px;border-left:4px solid var(--line);background:var(--panel)}
+.box.redo{border-color:var(--warn);background:var(--warn-bg)}
+.box.ask{border-color:var(--ask);background:var(--ask-bg)}
+.box b.h{display:block;margin-bottom:2px}
+.box.redo b.h{color:var(--warn)}.box.ask b.h{color:var(--ask)}
+.box .sm,.sm{font-size:13px;color:var(--dim)}
+.box img{display:block;width:100%;height:auto;margin-top:10px;border-radius:6px;cursor:zoom-in}
+.opts{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.opts button{text-align:left;white-space:normal}
+.opts button.on{background:var(--accent);color:var(--accent-fg);border-color:var(--accent);font-weight:600}
+.text{margin:0 0 12px;white-space:pre-wrap}
+ul.rules{margin:0 0 12px;padding-left:20px;color:var(--dim);font-size:14.5px}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 8px}
+.tabs button#bView{margin-left:auto;color:var(--dim);border-style:dashed}
+.tabs button{font-size:13.5px;padding:6px 10px;max-width:100%;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tabs button.cur{background:var(--accent-bg);border-color:var(--accent)}
+.tabs button.ck::before{content:"\2713\00a0";color:var(--accent);font-weight:700}
+.tabs button.cm::after{content:"\00a0\270E";color:var(--dim)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);margin:0 0 14px;overflow:hidden}
+.card.picked{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.chead{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line)}
+.chead .tag{font-size:12px;padding:2px 8px;border-radius:999px;background:var(--sheet);border:1px solid var(--line);color:var(--dim);white-space:nowrap}
+.chead .badge{font-size:12px;padding:2px 8px;border-radius:999px;background:var(--warn-bg);color:var(--warn);white-space:nowrap}
+.chead h4{margin:0;font-size:16px;flex:1;min-width:150px}
+label.pick{display:flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer;font-size:14px;white-space:nowrap;min-height:38px;background:var(--sheet)}
+label.pick input{accent-color:var(--accent);width:18px;height:18px;margin:0}
+.card.picked label.pick{background:var(--accent-bg);border-color:var(--accent)}
+.imgs{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;padding:10px 12px 0}
+.imgs.one{grid-template-columns:1fr}
+figure{margin:0}
+figure img{display:block;width:100%;height:auto;border-radius:6px;border:1px solid var(--line);cursor:zoom-in;background:var(--sheet)}
+figcaption{font-size:12.5px;color:var(--dim);margin-top:3px}
+.snippet{margin:10px 12px 0;border:1px dashed var(--line);border-radius:6px;padding:10px;overflow-x:auto;max-width:100%}
+.desc{padding:10px 12px 0;white-space:pre-wrap}
+.cbody{padding:0 12px 12px}
+textarea{width:100%;display:block;resize:vertical;background:var(--sheet);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:16px;line-height:1.5}
+textarea:focus,select:focus,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+textarea.cmt{min-height:74px}textarea.acmt{min-height:58px}
+.ln{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;padding:8px 0;border-top:1px solid var(--line)}
+.ln:first-child{border-top:0}
+.ln textarea{align-self:start}
+.ln .lab{grid-column:1/-1;display:flex;gap:8px;align-items:center;font-size:12.5px;color:var(--dim)}
+.ln .lab .k{padding:1px 8px;border-radius:999px;background:var(--sheet);border:1px solid var(--line)}
+.ln .lab .st{color:var(--warn);font-weight:600}
+.ln .acts{display:flex;flex-direction:column;gap:4px;align-items:flex-start}
+.ln .acts label{display:flex;gap:6px;align-items:center;font-size:13.5px;cursor:pointer;min-height:38px;white-space:nowrap}
+.ln .acts input{width:18px;height:18px;margin:0;accent-color:var(--ask)}
+.ln .acts button{font-size:12.5px;padding:4px 8px;min-height:30px}
+.ln .was,.ln .note{grid-column:1/-1;font-size:12.5px;color:var(--faint)}
+.ln.chg textarea{background:var(--chg-bg);border-color:var(--warn)}
+.ln.drop textarea{text-decoration:line-through;opacity:.55}
+.pager{display:flex;justify-content:space-between;gap:8px;margin-top:22px}
+.pager a{flex:0 1 48%;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px;color:var(--fg);text-decoration:none;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:9px 12px}
+.pager a.nx{text-align:right;margin-left:auto}
+.pager a:hover{border-color:var(--accent)}
+footer{max-width:1180px;margin:0 auto;padding:0 16px 40px;display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+footer button{font-size:12.5px;min-height:32px;padding:4px 10px;color:var(--dim)}
+#zoom{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.88);display:none;align-items:center;justify-content:center;padding:12px;cursor:zoom-out}
+#zoom.on{display:flex}
+#zoom img{max-width:100%;max-height:100%;object-fit:contain}
+[hidden]{display:none!important}
+</style>
+<header>
+  <button id="bList" type="button" aria-label="list">&#9776;</button>
+  <h1 id="ttl"></h1>
+  <button id="bSave" type="button" class="primary"></button>
+  <div id="meta"><span id="count"></span><span id="status"></span></div>
+</header>
+<div class="wrap"><aside id="side"></aside><main id="main"></main></div>
+<footer>
+  <button id="bExport" type="button" hidden></button>
+  <button id="bImport" type="button" hidden></button>
+  <button id="bResetLines" type="button"></button>
+  <button id="bResetAll" type="button"></button>
+  <input id="fImport" type="file" accept="application/json,.json" hidden>
+</footer>
+<div id="zoom"><img alt=""></div>
+<script>
+/* ---------- data (injected by scripts/build_page.py) ---------- */
+const DATA={"id": "lang-typing-proto", "title": "언어공부 타자연습 시안 검토", "lang": "ko", "intro": "웹앱 프로토타입의 큰 결정 10가지예요. 항목을 열어 마음에 드는 시안에 체크하고, 코멘트나 문구 수정을 남긴 뒤 저장을 눌러 주세요. 여러 개를 체크하면 '합쳐 달라'는 뜻으로 읽어요. 맨 위 '공부할 언어'부터 봐 주세요.", "items": [{"id": "target-lang", "group": "먼저 정할 것", "title": "공부할 언어", "text": "문장 데이터와 입력 방식(IME 처리)이 언어마다 달라서, 프로토타입에서 무엇을 먼저 지원할지 정해야 해요.", "rules": ["웹앱(HTML/JS)으로 만들고, 저장은 브라우저 저장소를 써요."], "alts": [{"n": 1, "name": "영어", "desc": "가장 단순해요. 조합 입력이 없어서 오타 판정이 쉬워요. 가장 먼저 만들기 좋아요."}, {"n": 2, "name": "일본어", "desc": "로마자로 치면 가나로 바뀌는 IME 조합이 있어요. 한자 변환까지 있어 판정이 까다로워요."}, {"n": 3, "name": "중국어", "desc": "병음 입력 후 한자를 고르는 방식이에요. 성조·병음 표시를 따로 보여줄 수도 있어요."}, {"n": 4, "name": "유럽어(스페인어·프랑스어·독일어)", "desc": "악센트·움라우트 문자를 어떻게 입력하게 할지가 관건이에요."}, {"n": 5, "name": "여러 언어를 처음부터 지원", "desc": "언어마다 입력 처리를 분리한 구조로 시작해요. 첫 완성까지 오래 걸리지만 나중에 확장이 쉬워요."}], "ask": {"text": "아직 고르지 않으셨어요. 프로토타입에서 가장 먼저 연습할 언어는 무엇인가요?", "options": ["영어", "일본어", "중국어", "유럽어", "여러 언어를 처음부터", "아직 모르겠어요 (코멘트에 적을게요)"]}}, {"id": "layout", "group": "화면", "title": "연습 화면 레이아웃", "text": "기존문장, 입력칸, 뜻이 한 화면에 어떻게 놓일지예요.", "rules": ["기존 문장 아래에 입력칸이 있고, 입력 중 바로 대조돼요 (한컴타자 방식)."], "pick": "one", "alts": [{"n": 1, "name": "한컴 클래식 (2줄 겹침)", "desc": "원문 한 줄 바로 아래 입력 한 줄. 입력하면 원문 글자가 색으로 바뀌어요. 뜻은 입력이 끝나면 아래에 나타나요.", "html": "\u003cdiv style='font:14px monospace;border:1px solid #888;padding:10px;border-radius:6px'>\u003cdiv>I would like a cup of coffee.\u003c/div>\u003cdiv style='color:#2a7'>I would like a cu\u003cspan style='color:#d33'>b\u003c/span>\u003c/div>\u003cdiv style='margin-top:8px;opacity:.5'>(뜻은 입력 후 표시)\u003c/div>\u003c/div>"}, {"n": 2, "name": "카드형 (원문·입력·뜻 세로 분리)", "desc": "큰 카드 안에 원문(크게), 입력칸, 뜻 영역이 따로 있어요. 모바일에 잘 맞아요.", "html": "\u003cdiv style='border:1px solid #888;padding:12px;border-radius:10px;text-align:center'>\u003cdiv style='font-size:18px'>I would like a cup of coffee.\u003c/div>\u003cdiv style='margin:8px 0;border:1px dashed #888;padding:6px'>입력칸\u003c/div>\u003cdiv style='opacity:.5'>뜻 영역\u003c/div>\u003c/div>"}, {"n": 3, "name": "좌우 분할", "desc": "왼쪽에 원문과 입력, 오른쪽에 뜻 입력과 오답 목록. 넓은 화면용이에요.", "html": "\u003cdiv style='display:flex;gap:8px'>\u003cdiv style='flex:1;border:1px solid #888;padding:8px;border-radius:6px'>원문 + 입력\u003c/div>\u003cdiv style='flex:1;border:1px solid #888;padding:8px;border-radius:6px'>뜻 + 오답\u003c/div>\u003c/div>"}, {"n": 4, "name": "원문 가림 모드 포함", "desc": "기본은 한컴식이지만, 버튼 하나로 원문을 흐리게 하거나 숨겨서 외워 치기를 할 수 있어요.", "html": "\u003cdiv style='border:1px solid #888;padding:10px;border-radius:6px'>\u003cdiv style='filter:blur(4px)'>I would like a cup of coffee.\u003c/div>\u003cdiv>입력칸 [원문 보기 ☐]\u003c/div>\u003c/div>"}, {"n": 5, "name": "한 번에 한 칸 (집중형)", "desc": "화면에 한 가지만 보여요. 원문 → 입력 → 뜻 입력 → 결과 순으로 화면이 넘어가요.", "html": "\u003cdiv style='border:1px solid #888;padding:14px;border-radius:6px;text-align:center'>① 원문 → ② 뜻 입력 → ③ 결과 (한 번에 하나)\u003c/div>"}]}, {"id": "flow", "group": "화면", "title": "한 문장의 진행 순서", "text": "처음에 말씀하신 흐름은 '원문 타이핑 → 뜻 보이기 → 뜻 입력 → 맞으면 다음 / 틀리면 오답DB 후 다시 입력'이에요. 이걸 기준으로 변형을 비교해요.", "alts": [{"n": 1, "name": "기본형 (말씀하신 흐름 그대로)", "desc": "원문 타이핑 → 뜻 공개 → 뜻 입력 → 맞으면 다음, 틀리면 오답DB 저장 후 다시 입력."}, {"n": 2, "name": "뜻 먼저 확인 후 타이핑", "desc": "뜻을 먼저 보여주고 원문을 치게 해요. 따라 치며 의미를 같이 익히는 입문용이에요."}, {"n": 3, "name": "뜻 입력을 건너뛸 수 있게", "desc": "기본은 기본형이지만, 타자만 연습하고 싶은 날은 '뜻 입력 생략' 스위치를 켜요."}, {"n": 4, "name": "라운드 방식", "desc": "한 세트를 먼저 전부 타이핑하고, 이어서 세트 전체의 뜻 입력을 한꺼번에 해요. 흐름이 덜 끊겨요."}, {"n": 5, "name": "뜻 → 원문 (역방향) 선택 가능", "desc": "기본형에 더해, 뜻을 보고 원문을 쓰는 역방향 모드를 고를 수 있어요. 말하기·쓰기 연습용이에요."}]}, {"id": "typo-feedback", "group": "타이핑", "title": "타이핑 중 오타 표시", "text": "원문을 칠 때 틀린 글자를 어떻게 알려줄지예요.", "alts": [{"n": 1, "name": "틀린 글자만 빨갛게 (계속 진행)", "desc": "틀려도 멈추지 않고 끝까지 쳐요. 끝나면 정확도로 계산돼요. 한컴타자와 가장 비슷해요."}, {"n": 2, "name": "틀리면 그 자리에서 멈춤", "desc": "맞는 글자를 칠 때까지 진행되지 않아요. 정확하게 치는 습관을 들여요."}, {"n": 3, "name": "틀린 글자 흔들림 + 짧은 소리", "desc": "빨간 표시에 더해 입력칸이 살짝 흔들리고 소리가 나요(끌 수 있어요)."}, {"n": 4, "name": "끝난 뒤 한꺼번에 비교", "desc": "치는 도중엔 아무 표시가 없고, 문장이 끝나면 틀린 부분을 한 번에 보여줘요. 부담 없이 쳐요."}, {"n": 5, "name": "자주 틀리는 글자 따로 기록", "desc": "오타가 난 글자 쌍(예: l/r)을 모아 두었다가 통계에서 '자주 틀리는 글자'로 보여줘요."}]}, {"id": "meaning-grading", "group": "뜻 채점", "title": "뜻 채점 방식 (가장 어려운 부분)", "text": "'나는 학교에 간다'와 '난 학교 가'를 같게 볼지가 핵심이에요. 정확히 일치만 정답으로 치면 맞혔는데도 오답이 나오고, 너무 느슨하면 틀려도 통과해요.", "pick": "one", "alts": [{"n": 1, "name": "허용 답안 여러 개 + 정규화", "desc": "정답을 여러 개 등록하고, 공백·문장부호·일부 조사를 무시하고 비교해요. 구현이 쉽고 현실적이에요."}, {"n": 2, "name": "유사도 기준 (예: 80% 이상)", "desc": "글자 유사도로 판정해요. 등록이 편하지만 뜻이 반대인데 비슷해서 통과하는 경우가 생겨요."}, {"n": 3, "name": "자기 채점 (정답 공개 후 O/X)", "desc": "내가 쓴 뜻과 정답을 나란히 보고 직접 O/X를 눌러요. 단어장 앱 방식이고, 애매한 표현에 가장 유연해요."}, {"n": 4, "name": "허용 답안 + '맞은 걸로 처리' 버튼", "desc": "기본은 1번이고, 틀렸다고 나와도 내가 맞다고 판단하면 버튼으로 정정해요. 정정한 답은 허용 답안에 추가돼요."}, {"n": 5, "name": "AI 채점", "desc": "AI가 뜻이 같은지 판단해요. 가장 정확하지만 API 비용과 인터넷이 필요해서 프로토타입엔 부담이에요."}]}, {"id": "wrong-loop", "group": "뜻 채점", "title": "뜻을 틀렸을 때 다시 입력하는 방식", "text": "계속 틀리면 무한 반복이 되는 문제를 어떻게 풀지예요.", "alts": [{"n": 1, "name": "무제한 재시도", "desc": "맞을 때까지 다시 입력해요. 가장 단순하지만 막히면 답답해요."}, {"n": 2, "name": "3번 틀리면 정답 공개 → 정답 따라 치기", "desc": "정답을 보여주고 그대로 입력하게 해요. 따라 치는 과정이 학습이 돼요."}, {"n": 3, "name": "첫 오답에 힌트(첫 글자·글자 수)", "desc": "틀릴 때마다 힌트가 한 단계씩 늘어나요."}, {"n": 4, "name": "'모르겠어요' 버튼", "desc": "언제든 눌러서 정답을 보고 넘어가요. 오답DB에는 '모름'으로 기록돼요."}, {"n": 5, "name": "한 번 틀리면 바로 다음 문장 (나중에 복습)", "desc": "재입력 없이 오답DB에 넣고 넘어가요. 흐름이 빠르고, 틀린 문장은 복습에서 다시 나와요."}]}, {"id": "wrongdb", "group": "오답DB", "title": "오답DB에 무엇을 기록할지", "text": "오타(손이 틀림)와 뜻 오답(머리가 틀림)은 성격이 달라서, 나눠 둘지 정해야 해요.", "alts": [{"n": 1, "name": "하나로 합침 (틀린 문장 목록)", "desc": "틀린 문장은 이유와 상관없이 한 목록에 들어가요. 가장 단순해요."}, {"n": 2, "name": "오타 기록 / 뜻 오답을 분리", "desc": "오타는 통계용, 뜻 오답은 복습용으로 따로 모아요. 복습 대상이 정확해져요."}, {"n": 3, "name": "문장별 틀린 횟수와 날짜 기록", "desc": "문장마다 틀린 횟수, 마지막으로 틀린 날, 내가 쓴 오답을 모두 남겨요."}, {"n": 4, "name": "단어·표현 단위까지 기록", "desc": "문장 안에서 어떤 단어 때문에 틀렸는지 표시해요. 구현이 복잡해요."}, {"n": 5, "name": "'모름'과 '오답'을 구분", "desc": "뜻이 틀린 것과 모르겠어요 버튼으로 넘긴 것을 구분해서 보여줘요."}]}, {"id": "review-mode", "group": "오답DB", "title": "오답 복습 모드", "text": "오답DB에 쌓인 문장을 어떻게 다시 보여줄지예요.", "alts": [{"n": 1, "name": "오답만 모아 한 번에 복습", "desc": "복습 버튼을 누르면 오답 문장들만 순서대로 연습해요."}, {"n": 2, "name": "3번 연속 맞히면 오답에서 졸업", "desc": "맞힌 횟수를 세어 3번 연속 맞히면 오답DB에서 빼요. 가장 직관적이에요."}, {"n": 3, "name": "간격 반복 (1일·3일·7일 뒤)", "desc": "틀린 문장을 며칠 뒤에 다시 내요. 기억에 오래 남지만 구현이 늘어나요."}, {"n": 4, "name": "일반 연습에 오답을 섞기", "desc": "새 문장 사이에 오답 문장을 20% 정도 끼워 넣어요. 따로 복습하는 부담이 없어요."}, {"n": 5, "name": "복습은 나중에 (프로토타입에서는 제외)", "desc": "프로토타입에서는 오답 저장과 목록 보기까지만 하고, 복습은 다음 단계로 미뤄요."}]}, {"id": "stats", "group": "결과", "title": "결과·통계 화면", "text": "연습이 끝나면 무엇을 보여줄지예요.", "alts": [{"n": 1, "name": "한컴식 (타수·정확도·소요시간)", "desc": "분당 타수, 정확도, 걸린 시간을 숫자로 간단히 보여줘요."}, {"n": 2, "name": "숫자 + 틀린 문장 목록", "desc": "한컴식에 더해 이번에 틀린 문장과 내가 쓴 오답을 바로 보여줘요."}, {"n": 3, "name": "일별 그래프", "desc": "날짜별 타수와 정확도를 선 그래프로 보여줘요. 늘어나는 게 눈에 보여요."}, {"n": 4, "name": "연속 학습일·목표 달성", "desc": "오늘의 목표 문장 수와 연속 학습일을 보여줘요. 꾸준함을 유지하는 데 좋아요."}, {"n": 5, "name": "프로토타입에서는 최소만 (타수·정확도)", "desc": "나머지는 나중에 추가해요. 가장 빨리 만들 수 있어요."}, {"n": 6, "name": "합친 안 (한컴식 + 일별 그래프 + 연속 학습일·목표)", "desc": "결과 화면에는 1번의 타수·정확도·소요시간을 기본으로 보여주고, 3번의 일별 그래프와 4번의 연속 학습일·목표 달성을 같은 통계 화면에 함께 넣어요."}], "rev": 1, "revnote": "코멘트대로 1번(한컴식), 3번(일별 그래프), 4번(연속 학습일·목표 달성)을 합친 6번을 새로 만들었어요. 맞는지 확인하고 골라 주세요."}, {"id": "sentence-input", "group": "문장", "title": "연습 문장을 넣는 방법", "text": "교재나 내가 모은 문장을 어떻게 등록할지예요.", "alts": [{"n": 1, "name": "내장 샘플만 (코드에 직접 포함)", "desc": "프로토타입용 샘플 문장 20개 정도를 넣어 둬요. 가장 빠르게 시작해요."}, {"n": 2, "name": "CSV 가져오기", "desc": "'원문, 뜻1|뜻2, 태그' 형식의 파일을 불러와요. 교재별 관리가 쉬워요."}, {"n": 3, "name": "화면에서 직접 입력·편집", "desc": "앱 안에서 문장을 추가하고 고쳐요. 파일을 만질 필요가 없어요."}, {"n": 4, "name": "문장 세트(교재) 단위로 관리", "desc": "'토익 1과', '여행회화' 같은 세트로 나누고 세트별로 골라 연습해요."}, {"n": 5, "name": "내장 샘플 + CSV 가져오기", "desc": "처음엔 샘플로 시작하고, 필요하면 CSV로 확장해요. 현실적인 절충안이에요."}, {"n": 6, "name": "합친 안 (CSV 가져오기 + 화면에서 직접 입력·편집)", "desc": "CSV 파일로 문장을 한꺼번에 불러오고, 앱 화면에서 문장을 추가·수정·삭제도 할 수 있어요."}], "rev": 1, "revnote": "코멘트대로 2번(CSV 가져오기)과 3번(화면에서 직접 입력·편집)을 합친 6번을 새로 만들었어요. 맞는지 확인하고 골라 주세요."}], "collection": "review"};
+/* ---------- all UI strings live here ---------- */
+const LANG={
+ko:{save:"저장",saving:"저장 중…",saved:"저장됨",saveFail:"저장 실패",dirty:"저장 안 한 변경이 있어요",
+  loaded:(t,n)=>`지난 저장을 불러왔어요 (${t}, ${n}개 항목)`,
+  localMode:"파일로 연 화면이에요. 저장을 누르면 JSON 파일로 내려받아요.",downloaded:"JSON 파일로 내려받았어요. 이 파일을 보내 주세요.",
+  imported:n=>`파일에서 ${n}개 항목을 불러왔어요`,importFail:"이 파일은 읽을 수 없어요",
+  count:(p,n,c,e)=>`고름 ${p}/${n} · 코멘트 ${c} · 고친 글 ${e}`,
+  list:"목록",overview:"전체 목록",alt:"시안",pick:"이걸로",pickMulti:"체크",
+  itemCmt:"이 항목 전체 코멘트",altCmt:n=>`시안 ${n} 코멘트`,lines:n=>`시안 ${n}의 글 (직접 고치거나 뺄 수 있어요)`,
+  drop:"빼기",restore:"되돌리기",edited:"고침",dropped:"뺌",was:"지금:",
+  redoH:"↻ 다시 확인해 주세요",oldCmt:"지난번 코멘트(반영함):",
+  askH:"❓ 정할 것",askHint:"답은 보기를 누르거나, 이 항목 맨 아래 코멘트 칸에 적어 주세요.",
+  rules:"이미 정해진 것",ref:"참고 그림",noAlts:"아직 시안이 없어요.",
+  showAll:"한꺼번에 보기",showTabs:"하나씩 보기",
+  mPick:"● 골랐음",mRedo:"↻ 다시 확인",mAsk:"❓ 정할 것",mNote:"✎ 코멘트만",mNone:"○ 아직",
+  sPick:ns=>`시안 ${ns} 고름`,sCmt:"코멘트 있음",sEdit:n=>`고친 글 ${n}`,
+  export:"JSON 내려받기",import:"JSON 불러오기",resetLines:"고친 글 전체 초기화",resetAll:"선택·코멘트 전체 초기화",again:"한 번 더 누르면 지워요",
+  prev:"←",next:"→"},
+en:{save:"Save",saving:"Saving…",saved:"Saved",saveFail:"Save failed",dirty:"Unsaved changes",
+  loaded:(t,n)=>`Loaded last save (${t}, ${n} items)`,
+  localMode:"Opened from a file. Save downloads a JSON file instead.",downloaded:"Downloaded as JSON. Send this file back.",
+  imported:n=>`Loaded ${n} items from file`,importFail:"Could not read this file",
+  count:(p,n,c,e)=>`Picked ${p}/${n} · Comments ${c} · Edited lines ${e}`,
+  list:"List",overview:"All items",alt:"Option",pick:"Pick this",pickMulti:"Pick",
+  itemCmt:"Comment on this item",altCmt:n=>`Comment on option ${n}`,lines:n=>`Text of option ${n} (edit or drop lines)`,
+  drop:"Drop",restore:"Restore",edited:"edited",dropped:"dropped",was:"Now:",
+  redoH:"↻ Please check again",oldCmt:"Your earlier comment (applied):",
+  askH:"❓ To decide",askHint:"Tap an answer, or write it in the comment box at the bottom of this item.",
+  rules:"Already decided",ref:"Reference",noAlts:"No options yet.",
+  showAll:"Show all",showTabs:"One at a time",
+  mPick:"● picked",mRedo:"↻ re-check",mAsk:"❓ decide",mNote:"✎ comment only",mNone:"○ not yet",
+  sPick:ns=>`picked ${ns}`,sCmt:"has comments",sEdit:n=>`${n} edited`,
+  export:"Download JSON",import:"Import JSON",resetLines:"Reset all line edits",resetAll:"Reset all picks & comments",again:"Press again to erase",
+  prev:"←",next:"→"}
+};
+const T=LANG[DATA.lang]||LANG.ko;
+
+/* ---------- helpers & indexes ---------- */
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const $=id=>document.getElementById(id);
+const ITEMS=DATA.items||[];
+const ITEM={};ITEMS.forEach(it=>{ITEM[it.id]=it;it.alts=it.alts||[]});
+const LINE={},OWNER={};
+ITEMS.forEach(it=>it.alts.forEach(a=>(a.lines||[]).forEach(l=>{LINE[l.key]=Object.assign({},l,{text:l.text??"",alt:a.n,item:it.id});OWNER[l.key]=it})));
+const COL=DATA.collection||"review";
+const KEY="mockup-review:"+(DATA.id||"default");
+const pk=(id,n)=>id+":"+n;
+const now=()=>new Date().toISOString();
+const has=s=>!!(s&&String(s).trim());
+const askOf=it=>!it.ask?null:(typeof it.ask==="string"?{text:it.ask}:it.ask);
+const imgsOf=x=>(x||[]).map(i=>typeof i==="string"?{src:i}:i);
+
+/* ---------- state: a draft kept on this device ---------- */
+let state={pick:{},cmt:{},acmt:{},edit:{},drop:{},ans:{},rev:{},lrev:{},old:{},mt:{},syncedAt:"",dirty:false,view:"tabs"};
+function loadDraft(){try{const d=JSON.parse(localStorage.getItem(KEY)||"null");if(d&&typeof d==="object")Object.keys(state).forEach(k=>{if(d[k]!==undefined&&d[k]!==null)state[k]=d[k]})}catch(e){}}
+function persist(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}}
+/* every user change goes through touch(): stamps the item so two devices can merge per item */
+function touch(id){if(id&&ITEM[id])state.mt[id]=now();state.dirty=true;persist();showDirty()}
+
+const baseText=k=>LINE[k]?LINE[k].text:"";
+const changed=k=>!!LINE[k]&&(!!state.drop[k]||(state.edit[k]!==undefined&&state.edit[k]!==baseText(k)));
+const finalText=k=>!LINE[k]||state.drop[k]?"":(state.edit[k]!==undefined?state.edit[k]:baseText(k));
+const picksOf=id=>ITEM[id].alts.filter(a=>state.pick[pk(id,a.n)]).map(a=>a.n);
+const hasCmt=id=>has(state.cmt[id])||ITEM[id].alts.some(a=>has(state.acmt[pk(id,a.n)]));
+const editsOf=id=>Object.keys(LINE).filter(k=>OWNER[k].id===id&&changed(k)).length;
+const answered=id=>has(state.ans[id])||has(state.cmt[id]);
+/* re-check = the item changed (rev > 0) and the user has not responded to the new version yet */
+const needsRedo=it=>(it.rev||0)>0&&!picksOf(it.id).length&&!hasCmt(it.id)&&!has(state.ans[it.id]);
+const needsAsk=it=>!!askOf(it)&&!answered(it.id);
+
+function clearItem(it){const pre=it.id+":";
+  [state.pick,state.acmt].forEach(o=>Object.keys(o).forEach(k=>{if(k.startsWith(pre))delete o[k]}));
+  delete state.cmt[it.id];delete state.ans[it.id];clearLines(it)}
+function clearLines(it){Object.keys(LINE).forEach(k=>{if(OWNER[k]===it){delete state.edit[k];delete state.drop[k]}})}
+
+/* rev: the item itself changed -> old picks/comments no longer describe what is on screen, so clear them
+   and keep the old comment only to show "already applied".
+   lrev: only the text baseline was updated from the user's own edits -> clear line drafts, keep picks/comments. */
+function applyRevisions(){
+  ITEMS.forEach(it=>{const r=it.rev||0;if((state.rev[it.id]||0)===r)return;
+    const olds=[];if(has(state.cmt[it.id]))olds.push(state.cmt[it.id].trim());
+    it.alts.forEach(a=>{const c=state.acmt[pk(it.id,a.n)];if(has(c))olds.push(T.alt+" "+a.n+": "+c.trim())});
+    Object.keys(state.acmt).forEach(k=>{if(k.startsWith(it.id+":")&&has(state.acmt[k])&&!it.alts.some(a=>pk(it.id,a.n)===k))olds.push(T.alt+" "+k.slice(it.id.length+1)+": "+state.acmt[k].trim())});
+    if(olds.length)state.old[it.id]=olds.join(" / ");else delete state.old[it.id];
+    clearItem(it);delete state.mt[it.id];state.rev[it.id]=r});
+  ITEMS.forEach(it=>{const r=it.lrev||0;if((state.lrev[it.id]||0)===r)return;clearLines(it);state.lrev[it.id]=r});
+  Object.keys(state.edit).forEach(k=>{if(LINE[k]&&state.edit[k]===baseText(k))delete state.edit[k]});
+  persist();
+}
+
+/* ---------- the saved document ---------- */
+function buildDoc(){
+  const items=ITEMS.map(it=>({id:it.id,title:it.title||"",comment:state.cmt[it.id]||"",answer:state.ans[it.id]||"",
+      alts:it.alts.map(a=>({n:a.n,name:a.name||"",picked:!!state.pick[pk(it.id,a.n)],comment:state.acmt[pk(it.id,a.n)]||""})).filter(a=>a.picked||has(a.comment))}))
+    .filter(x=>has(x.comment)||has(x.answer)||x.alts.length);
+  const lines=Object.keys(LINE).filter(changed).map(k=>{const l=LINE[k];return {key:k,item:l.item,alt:l.alt,label:l.label||"",base:l.text,final:finalText(k),drop:!!state.drop[k]}});
+  const rev={},lrev={},mt={};
+  ITEMS.forEach(it=>{if(it.rev)rev[it.id]=it.rev;if(it.lrev)lrev[it.id]=it.lrev;if(state.mt[it.id])mt[it.id]=state.mt[it.id]});
+  return {format:"mockup-review/1",id:DATA.id||"",title:DATA.title||"",build:DATA.build||"",savedAt:now(),
+    note:"items = only items with a pick/comment/answer; lines = only edited or dropped lines",
+    total:ITEMS.length,picked:ITEMS.filter(it=>picksOf(it.id).length).length,items,lines,rev,lrev,mt};
+}
+/* Merge a saved document into the local draft, item by item: the newer side wins for each item.
+   A save made against an older revision of an item is ignored for that item. force = take everything (file import). */
+function mergeSaved(d,force){
+  if(!d||typeof d!=="object"||!d.savedAt)return 0;
+  const ri={},rl={};
+  (Array.isArray(d.items)?d.items:[]).forEach(x=>{if(x&&ITEM[x.id])ri[x.id]=x});
+  (Array.isArray(d.lines)?d.lines:[]).forEach(l=>{const it=l&&OWNER[l.key];if(it)(rl[it.id]=rl[it.id]||[]).push(l)});
+  const ids=new Set(Object.keys(d.mt||{}).concat(Object.keys(ri),Object.keys(rl)));
+  let n=0;
+  ids.forEach(id=>{const it=ITEM[id];if(!it)return;
+    if((it.rev||0)!==(((d.rev||{})[id])||0))return;
+    const rmt=String((d.mt||{})[id]||d.savedAt);
+    if(!force&&rmt<=(state.mt[id]||""))return;
+    clearItem(it);
+    const x=ri[id];
+    if(x){(Array.isArray(x.alts)?x.alts:[]).forEach(a=>{if(!it.alts.some(b=>b.n===a.n))return;if(a.picked)state.pick[pk(id,a.n)]=true;if(has(a.comment))state.acmt[pk(id,a.n)]=String(a.comment)});
+      if(has(x.comment))state.cmt[id]=String(x.comment);if(has(x.answer))state.ans[id]=String(x.answer)}
+    if((it.lrev||0)===(((d.lrev||{})[id])||0))(rl[id]||[]).forEach(l=>{const L=LINE[l.key];if(!L||String(l.base??"")!==L.text)return;if(l.drop)state.drop[l.key]=true;else if(typeof l.final==="string")state.edit[l.key]=l.final});
+    state.mt[id]=rmt;n++});
+  if(d.savedAt>(state.syncedAt||""))state.syncedAt=d.savedAt;
+  persist();return n;
+}
+
+/* ---------- rendering ---------- */
+let cur="overview";const TAB={};
+function marks(it){const m=[];
+  if(needsAsk(it))m.push(`<span class="m-ask">❓</span>`);
+  if(needsRedo(it))m.push(`<span class="m-redo">↻</span>`);
+  else if(picksOf(it.id).length)m.push(`<span class="m-pick">●</span>`);
+  else if(hasCmt(it.id)||editsOf(it.id))m.push(`<span class="m-note">✎</span>`);
+  else m.push(`<span class="m-none">○</span>`);
+  return m.join(" ")}
+function listHTML(detail){
+  let h="",g=null;
+  ITEMS.forEach((it,i)=>{if((it.group||"")!==g){g=it.group||"";if(g)h+=`<div class="grp">${esc(g)}</div>`}
+    let sm="";if(detail){const p=picksOf(it.id),e=editsOf(it.id),s=[];if(p.length)s.push(T.sPick(p.join("+")));if(hasCmt(it.id))s.push(T.sCmt);if(e)s.push(T.sEdit(e));if(s.length)sm=`<span class="sm">${esc(s.join(" · "))}</span>`}
+    h+=`<a class="it${it.id===cur?" cur":""}" href="#${esc(it.id)}" data-go="${esc(it.id)}"><span class="no">${i+1}</span><span class="tt">${esc(it.title)}${sm}</span><span class="mk">${marks(it)}</span></a>`});
+  return h}
+function renderSide(){$("side").innerHTML=`<a class="it${cur==="overview"?" cur":""}" href="#" data-go="overview"><span class="no">☰</span><span class="tt">${esc(T.overview)}</span></a>`+listHTML(false)}
+function count(){const c=Object.values(state.cmt).filter(has).length+Object.values(state.acmt).filter(has).length;
+  $("count").textContent=T.count(ITEMS.filter(it=>picksOf(it.id).length).length,ITEMS.length,c,Object.keys(LINE).filter(changed).length)}
+function figs(list){const a=imgsOf(list);if(!a.length)return"";
+  return `<div class="imgs${a.length===1?" one":""}">${a.map(i=>`<figure><img src="${esc(i.src)}" alt="${esc(i.caption||"")}" data-zoom loading="lazy">${i.caption?`<figcaption>${esc(i.caption)}</figcaption>`:""}</figure>`).join("")}</div>`}
+function lineHTML(k){const l=LINE[k],v=state.edit[k]!==undefined?state.edit[k]:l.text,ch=changed(k);
+  return `<div class="ln${ch?" chg":""}${state.drop[k]?" drop":""}" data-row="${esc(k)}">
+    <div class="lab">${l.label?`<span class="k">${esc(l.label)}</span>`:""}<span class="st" data-st>${state.drop[k]?esc(T.dropped):ch?esc(T.edited):""}</span></div>
+    <textarea rows="1" data-line="${esc(k)}">${esc(v)}</textarea>
+    <div class="acts"><label><input type="checkbox" data-drop="${esc(k)}"${state.drop[k]?" checked":""}>${esc(T.drop)}</label><button type="button" data-restore="${esc(k)}"${ch?"":" hidden"}>${esc(T.restore)}</button></div>
+    ${has(l.was)&&l.was!==l.text?`<div class="was">${esc(T.was)} ${esc(l.was)}</div>`:""}${has(l.note)?`<div class="note">${esc(l.note)}</div>`:""}
+  </div>`}
+function altHTML(it,a){const k=pk(it.id,a.n),on=!!state.pick[k],one=it.pick==="one";
+  const ls=(a.lines||[]).map(l=>lineHTML(l.key)).join("");
+  /* a.html is authored by the page builder (trusted data file), never by a viewer; everything else is escaped */
+  return `<div class="card${on?" picked":""}" data-card="${esc(k)}">
+    <div class="chead"><span class="tag">${esc(T.alt)} ${a.n}</span>${a.badge?`<span class="badge">${esc(a.badge)}</span>`:""}<h4>${esc(a.name||"")}</h4>
+      <label class="pick"><input type="${one?"radio":"checkbox"}" name="pick-${esc(it.id)}" data-pick="${esc(k)}"${on?" checked":""}>${esc(one?T.pick:T.pickMulti)}</label></div>
+    ${figs(a.images)}${a.html?`<div class="snippet">${a.html}</div>`:""}${has(a.desc)?`<div class="desc">${esc(a.desc)}</div>`:""}
+    <div class="cbody"><h3>${esc(T.altCmt(a.n))}</h3><textarea class="acmt" data-acmt="${esc(k)}">${esc(state.acmt[k]||"")}</textarea>
+    ${ls?`<h3>${esc(T.lines(a.n))}</h3><div class="lines">${ls}</div>`:""}</div></div>`}
+function tabsHTML(it){const t=TAB[it.id];
+  return it.alts.map(a=>{const k=pk(it.id,a.n);return `<button type="button" data-tab="${a.n}" class="${state.view!=="all"&&a.n===t?"cur":""}${state.pick[k]?" ck":""}${has(state.acmt[k])?" cm":""}" title="${esc(a.name||"")}">${a.n} · ${esc(a.name||"")}</button>`}).join("")+(it.alts.length>1?`<button type="button" id="bView">${esc(state.view==="all"?T.showTabs:T.showAll)}</button>`:"")}
+function renderAlts(it){const box=$("alts");if(!box)return;
+  if(!it.alts.length){box.innerHTML=`<p class="sm">${esc(T.noAlts)}</p>`;return}
+  if(!it.alts.some(a=>a.n===TAB[it.id]))TAB[it.id]=(picksOf(it.id)[0])||it.alts[0].n;
+  $("tabs").innerHTML=tabsHTML(it);
+  box.innerHTML=state.view==="all"?it.alts.map(a=>altHTML(it,a)).join(""):altHTML(it,it.alts.find(a=>a.n===TAB[it.id]));
+  syncSnippets();grow()}
+function itemHTML(it){const i=ITEMS.indexOf(it),q=askOf(it),redo=(it.rev||0)>0&&(has(it.revnote)||state.old[it.id]);
+  return `<h2>${i+1}. ${esc(it.title)}</h2><p class="sub">${esc(it.group||"")}</p>
+  ${q?`<div class="box ask"><b class="h">${esc(T.askH)}</b>${esc(q.text||"")}
+     ${imgsOf(q.image?[q.image]:q.images).map(m=>`<img src="${esc(m.src)}" alt="" data-zoom>`).join("")}
+     ${(q.options||[]).length?`<div class="opts">${q.options.map(o=>`<button type="button" data-ans="${esc(o)}" class="${state.ans[it.id]===o?"on":""}">${esc(o)}</button>`).join("")}</div>`:""}
+     <div class="sm" style="margin-top:8px">${esc(T.askHint)}</div></div>`:""}
+  ${redo?`<div class="box redo"><b class="h">${esc(T.redoH)}</b>${esc(it.revnote||"")}${state.old[it.id]?`<div class="sm" style="margin-top:6px">${esc(T.oldCmt)} ${esc(state.old[it.id])}</div>`:""}</div>`:""}
+  ${has(it.text)?`<p class="text">${esc(it.text)}</p>`:""}
+  ${(it.rules||[]).length?`<h3>${esc(T.rules)}</h3><ul class="rules">${it.rules.map(r=>`<li>${esc(r)}</li>`).join("")}</ul>`:""}
+  ${imgsOf(it.images).length?`<h3>${esc(T.ref)}</h3><div style="margin:0 -12px">${figs(it.images)}</div>`:""}
+  <div class="tabs" id="tabs"></div>
+  <div id="alts"></div>
+  <h3>${esc(T.itemCmt)}</h3><textarea class="cmt" data-cmt="${esc(it.id)}">${esc(state.cmt[it.id]||"")}</textarea>
+  <div class="pager">${i>0?`<a href="#${esc(ITEMS[i-1].id)}" data-go="${esc(ITEMS[i-1].id)}">${T.prev} ${esc(ITEMS[i-1].title)}</a>`:`<a href="#" data-go="overview">${T.prev} ${esc(T.overview)}</a>`}${i<ITEMS.length-1?`<a class="nx" href="#${esc(ITEMS[i+1].id)}" data-go="${esc(ITEMS[i+1].id)}">${esc(ITEMS[i+1].title)} ${T.next}</a>`:""}</div>`}
+function overviewHTML(){return `<h2>${esc(DATA.title||"")}</h2>${has(DATA.intro)?`<p class="intro">${esc(DATA.intro)}</p>`:""}
+  <div class="legend"><span class="m-pick">${esc(T.mPick)}</span><span class="m-redo">${esc(T.mRedo)}</span><span class="m-ask">${esc(T.mAsk)}</span><span class="m-note">${esc(T.mNote)}</span><span class="m-none">${esc(T.mNone)}</span></div>
+  <div class="ovlist">${listHTML(true)}</div>`}
+function render(){const m=$("main");
+  if(cur!=="overview"&&!ITEM[cur])cur="overview";
+  if(cur==="overview")m.innerHTML=overviewHTML();else{m.innerHTML=itemHTML(ITEM[cur]);renderAlts(ITEM[cur])}
+  renderSide();count();grow()}
+function refreshMarks(){renderSide();count();const it=ITEM[cur];if(it&&$("tabs"))$("tabs").innerHTML=tabsHTML(it)}
+function grow(){document.querySelectorAll("textarea[data-line]").forEach(t=>{t.style.height="auto";t.style.height=(t.scrollHeight+2)+"px"})}
+/* a snippet may show a line's live text: <span data-show-line="key"></span> */
+function syncSnippets(){document.querySelectorAll("[data-show-line]").forEach(e=>{e.textContent=finalText(e.dataset.showLine)})}
+function markRow(k){const r=document.querySelector(`[data-row="${CSS.escape(k)}"]`);if(!r)return;const ch=changed(k);
+  r.classList.toggle("chg",ch);r.classList.toggle("drop",!!state.drop[k]);
+  const st=r.querySelector("[data-st]");if(st)st.textContent=state.drop[k]?T.dropped:ch?T.edited:"";
+  const b=r.querySelector("[data-restore]");if(b)b.hidden=!ch}
+function go(id,push){cur=(id&&ITEM[id])?id:"overview";
+  if(push){try{history.pushState(null,"",cur==="overview"?"#":"#"+cur)}catch(e){}}
+  render();try{window.scrollTo(0,0)}catch(e){}}
+function hashId(){try{return decodeURIComponent(location.hash.slice(1))}catch(e){return""}}
+
+/* ---------- status line ---------- */
+function status(t,cls){const s=$("status");s.textContent=t||"";s.className=cls||""}
+function showDirty(){if(state.dirty)status(T.dirty,"dirty")}
+
+/* ---------- events ---------- */
+document.addEventListener("click",e=>{const t=e.target;if(!t.closest)return;
+  if(t.closest("#zoom")){$("zoom").classList.remove("on");return}
+  const z=t.closest("img[data-zoom]");if(z){const o=$("zoom");o.querySelector("img").src=z.src;o.classList.add("on");return}
+  const g=t.closest("[data-go]");if(g){if(e.ctrlKey||e.metaKey||e.shiftKey)return;e.preventDefault();go(g.dataset.go,true);return}
+  const it=ITEM[cur];
+  const tb=t.closest("[data-tab]");if(tb&&it){TAB[it.id]=+tb.dataset.tab;if(state.view==="all"){const c=document.querySelector(`[data-card="${CSS.escape(pk(it.id,TAB[it.id]))}"]`);if(c&&c.scrollIntoView)c.scrollIntoView({block:"start"})}else renderAlts(it);return}
+  if(t.closest("#bView")&&it){state.view=state.view==="all"?"tabs":"all";persist();render();return}
+  const an=t.closest("[data-ans]");if(an&&it){const v=an.dataset.ans;if(state.ans[it.id]===v)delete state.ans[it.id];else state.ans[it.id]=v;touch(it.id);render();return}
+  const rs=t.closest("[data-restore]");if(rs){const k=rs.dataset.restore;delete state.edit[k];delete state.drop[k];touch(OWNER[k].id);
+    const r=document.querySelector(`[data-row="${CSS.escape(k)}"]`);if(r){r.querySelector("textarea").value=baseText(k);r.querySelector("[data-drop]").checked=false}
+    markRow(k);syncSnippets();grow();refreshMarks();return}
+});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")$("zoom").classList.remove("on")});
+document.addEventListener("change",e=>{const t=e.target,d=t.dataset||{};
+  if(d.pick){const id=cur,it=ITEM[id];if(!it)return;
+    if(t.type==="radio")it.alts.forEach(a=>delete state.pick[pk(id,a.n)]);
+    if(t.checked)state.pick[d.pick]=true;else delete state.pick[d.pick];
+    touch(id);
+    document.querySelectorAll("[data-card]").forEach(c=>c.classList.toggle("picked",!!state.pick[c.dataset.card]));
+    refreshMarks();return}
+  if(d.drop){const k=d.drop;if(t.checked)state.drop[k]=true;else delete state.drop[k];touch(OWNER[k].id);markRow(k);syncSnippets();refreshMarks();return}
+});
+document.addEventListener("input",e=>{const t=e.target,d=t.dataset||{};
+  if(d.line){const k=d.line;if(t.value===baseText(k))delete state.edit[k];else state.edit[k]=t.value;touch(OWNER[k].id);markRow(k);syncSnippets();count();t.style.height="auto";t.style.height=(t.scrollHeight+2)+"px";return}
+  if(d.cmt!==undefined){state.cmt[d.cmt]=t.value;touch(d.cmt);count();return}
+  if(d.acmt!==undefined){state.acmt[d.acmt]=t.value;touch(cur);count();return}
+});
+/* marks are refreshed when a text box loses focus, so typing never re-renders the box being typed in */
+document.addEventListener("focusout",e=>{const d=(e.target&&e.target.dataset)||{};if(d.cmt!==undefined||d.acmt!==undefined||d.line)refreshMarks()});
+window.addEventListener("popstate",()=>go(hashId(),false));
+window.addEventListener("hashchange",()=>{const h=hashId();if((h||"overview")!==cur)go(h,false)});
+function twoStep(id,label,fn){const b=$(id);let armed=false,tm=0;b.textContent=label;
+  b.addEventListener("click",()=>{if(armed){clearTimeout(tm);armed=false;b.textContent=label;b.classList.remove("armed");fn()}
+    else{armed=true;b.textContent=T.again;b.classList.add("armed");tm=setTimeout(()=>{armed=false;b.textContent=label;b.classList.remove("armed")},3000)}})}
+
+/* ---------- storage: artifact database when available, JSON file otherwise ---------- */
+let db=null,dbTried=false,busy=false;
+async function getDb(){if(db)return db;try{db=(window.claude&&typeof window.claude.use==="function")?await window.claude.use("db"):null}catch(e){db=null}dbTried=true;return db}
+const snapData=r=>!r?null:(typeof r.data==="function"?(r.exists===false?null:r.data()):r);
+function download(doc){const name=(DATA.id||"review")+"-"+doc.savedAt.replace(/[:.]/g,"-")+".json";
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(doc,null,2)],{type:"application/json"}));a.download=name;
+  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
+function localUI(on){$("bExport").hidden=!on;$("bImport").hidden=!on}
+async function save(){
+  if(busy)return;busy=true;const b=$("bSave");b.disabled=true;
+  try{
+    await getDb();
+    if(!db){const doc=buildDoc();download(doc);state.dirty=false;state.syncedAt=doc.savedAt;persist();localUI(true);status(T.downloaded,"ok");return}
+    status(T.saving,"");
+    /* another device may have saved since this page was opened: fold that in first so this save does not erase it */
+    let merged=0;try{merged=mergeSaved(snapData(await db.doc(COL+"/current").get()))}catch(e){}
+    const doc=buildDoc();
+    await db.doc(COL+"/current").set(doc);
+    try{await db.collection(COL+"history").doc(doc.savedAt.replace(/[:.]/g,"-")).set(doc)}catch(e){}
+    state.dirty=false;state.syncedAt=doc.savedAt;persist();
+    if(merged)render();
+    status(T.saved+" "+new Date(doc.savedAt).toLocaleTimeString(),"ok");
+  }catch(e){status(T.saveFail+": "+((e&&(e.code||e.message))||e),"err")}
+  finally{busy=false;b.disabled=false}
+}
+async function init(){
+  await getDb();
+  if(!db){localUI(true);if(!state.dirty)status(T.localMode,"");return}
+  try{const d=snapData(await db.doc(COL+"/current").get());const n=mergeSaved(d);
+    if(n){render();if(!state.dirty)status(T.loaded(new Date(d.savedAt).toLocaleString(),n),"ok")}}catch(e){}
+}
+
+/* ---------- start ---------- */
+try{const th=new URLSearchParams(location.search).get("theme");if(th==="dark"||th==="light")document.documentElement.dataset.theme=th}catch(e){}
+$("ttl").textContent=DATA.title||"";$("bSave").textContent=T.save;$("bList").title=T.list;
+$("bExport").textContent=T.export;$("bImport").textContent=T.import;
+$("bSave").addEventListener("click",save);
+$("bList").addEventListener("click",()=>go("overview",true));
+$("bExport").addEventListener("click",()=>download(buildDoc()));
+$("bImport").addEventListener("click",()=>$("fImport").click());
+$("fImport").addEventListener("change",e=>{const f=e.target.files&&e.target.files[0];if(!f)return;const r=new FileReader();
+  r.onload=()=>{try{const n=mergeSaved(JSON.parse(r.result),true);render();status(T.imported(n),"ok")}catch(x){status(T.importFail,"err")}};r.readAsText(f);e.target.value=""});
+twoStep("bResetLines",T.resetLines,()=>{state.edit={};state.drop={};ITEMS.forEach(it=>{state.mt[it.id]=now()});state.dirty=true;persist();render();showDirty()});
+twoStep("bResetAll",T.resetAll,()=>{state.pick={};state.cmt={};state.acmt={};state.ans={};ITEMS.forEach(it=>{state.mt[it.id]=now()});state.dirty=true;persist();render();showDirty()});
+loadDraft();applyRevisions();
+cur=ITEM[hashId()]?hashId():"overview";
+render();showDirty();
+const READY=init();
+</script>
+
+</body>
+</html>

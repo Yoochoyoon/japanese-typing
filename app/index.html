@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>일본어 타자연습</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="hancom.css">
+</head>
+<body>
+<div id="ttWrap"><div id="tt" class="tt wood">
+  <div class="tt-top">
+    <button class="tt-logo" data-go="menu" title="처음 화면으로">日本語<b>타자</b></button>
+    <div class="plaque" id="ttTitle" hidden></div>
+    <div class="tt-right">
+      <span class="hb" data-go="due" title="오늘 복습할 개수">복습 <b id="dueBadge" hidden>0</b></span>
+      <span class="hb bad" data-go="review" title="오답 복습할 문장 수">오답 <b id="wrongBadge" hidden>0</b></span>
+      <button class="tt-home" id="bgmBtn" type="button">♪</button>
+      <button class="tt-home" id="sndBtn" type="button">🔊</button>
+      <button class="tt-home" data-go="menu" title="처음 화면" aria-label="처음 화면">⌂</button>
+    </div>
+  </div>
+  <main id="view"></main>
+</div></div>
+<script src="kana.js"></script>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

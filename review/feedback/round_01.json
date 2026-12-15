@@ -1,0 +1,153 @@
+{
+  "build": "",
+  "format": "mockup-review/1",
+  "id": "lang-typing-proto",
+  "items": [
+    {
+      "alts": [
+        {
+          "comment": "",
+          "n": 2,
+          "name": "카드형 (원문·입력·뜻 세로 분리)",
+          "picked": true
+        }
+      ],
+      "answer": "",
+      "comment": "",
+      "id": "layout",
+      "title": "연습 화면 레이아웃"
+    },
+    {
+      "alts": [
+        {
+          "comment": "",
+          "n": 1,
+          "name": "기본형 (말씀하신 흐름 그대로)",
+          "picked": true
+        }
+      ],
+      "answer": "",
+      "comment": "",
+      "id": "flow",
+      "title": "한 문장의 진행 순서"
+    },
+    {
+      "alts": [
+        {
+          "comment": "",
+          "n": 1,
+          "name": "틀린 글자만 빨갛게 (계속 진행)",
+          "picked": true
+        }
+      ],
+      "answer": "",
+      "comment": "",
+      "id": "typo-feedback",
+      "title": "타이핑 중 오타 표시"
+    },
+    {
+      "alts": [
+        {
+          "comment": "",
+          "n": 4,
+          "name": "허용 답안 + '맞은 걸로 처리' 버튼",
+          "picked": true
+        }
+      ],
+      "answer": "",
+      "comment": "",
+      "id": "meaning-grading",
+      "title": "뜻 채점 방식 (가장 어려운 부분)"
+    },
+    {
+      "alts": [
+        {
+          "comment": "",
+          "n": 4,
+          "name": "'모르겠어요' 버튼",
+          "picked": true
+        }
+      ],
+      "answer": "",
+      "comment": "",
+      "id": "wrong-loop",
+      "title": "뜻을 틀렸을 때 다시 입력하는 방식"
+    },
+    {
+      "alts": [
+        {
+          "comment": "",
+          "n": 1,
+          "name": "하나로 합침 (틀린 문장 목록)",
+          "picked": true
+        }
+      ],
+      "answer": "",
+      "comment": "",
+      "id": "wrongdb",
+      "title": "오답DB에 무엇을 기록할지"
+    },
+    {
+      "alts": [
+        {
+          "comment": "",
+          "n": 1,
+          "name": "오답만 모아 한 번에 복습",
+          "picked": true
+        }
+      ],
+      "answer": "",
+      "comment": "",
+      "id": "review-mode",
+      "title": "오답 복습 모드"
+    },
+    {
+      "alts": [
+        {
+          "comment": "+ 2. 일별 그래프, 4. 연속학습일/목표달성",
+          "n": 1,
+          "name": "한컴식 (타수·정확도·소요시간)",
+          "picked": true
+        }
+      ],
+      "answer": "",
+      "comment": "",
+      "id": "stats",
+      "title": "결과·통계 화면"
+    },
+    {
+      "alts": [
+        {
+          "comment": "csv + 화면에서 직접입력및편집",
+          "n": 2,
+          "name": "CSV 가져오기",
+          "picked": true
+        }
+      ],
+      "answer": "",
+      "comment": "",
+      "id": "sentence-input",
+      "title": "연습 문장을 넣는 방법"
+    }
+  ],
+  "lines": [],
+  "lrev": {},
+  "mt": {
+    "flow": "2026-12-01T09:36:23.814Z",
+    "layout": "2026-12-01T09:35:47.823Z",
+    "meaning-grading": "2026-12-01T09:37:27.308Z",
+    "review-mode": "2026-12-01T09:38:22.700Z",
+    "sentence-input": "2026-12-01T09:40:37.015Z",
+    "stats": "2026-12-01T09:39:31.986Z",
+    "target-lang": "2026-12-01T09:35:02.213Z",
+    "typo-feedback": "2026-12-01T09:36:52.717Z",
+    "wrong-loop": "2026-12-01T09:37:52.466Z",
+    "wrongdb": "2026-12-01T09:38:10.684Z"
+  },
+  "note": "items = only items with a pick/comment/answer; lines = only edited or dropped lines",
+  "picked": 9,
+  "rev": {},
+  "savedAt": "2026-12-01T09:41:16.054Z",
+  "title": "언어공부 타자연습 시안 검토",
+  "total": 10
+}

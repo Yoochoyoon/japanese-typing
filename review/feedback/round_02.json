@@ -1,0 +1,140 @@
+{
+  "build": "",
+  "format": "mockup-review/1",
+  "id": "lang-typing-proto",
+  "items": [
+    {
+      "alts": [
+        {
+          "comment": "",
+          "n": 2,
+          "name": "일본어",
+          "picked": true
+        }
+      ],
+      "answer": "일본어",
+      "comment": "",
+      "id": "target-lang",
+      "title": "공부할 언어"
+    },
+    {
+      "alts": [
+        {
+          "comment": "",
+          "n": 2,
+          "name": "카드형 (원문·입력·뜻 세로 분리)",
+          "picked": true
+        }
+      ],
+      "answer": "",
+      "comment": "",
+      "id": "layout",
+      "title": "연습 화면 레이아웃"
+    },
+    {
+      "alts": [
+        {
+          "comment": "",
+          "n": 1,
+          "name": "기본형 (말씀하신 흐름 그대로)",
+          "picked": true
+        }
+      ],
+      "answer": "",
+      "comment": "",
+      "id": "flow",
+      "title": "한 문장의 진행 순서"
+    },
+    {
+      "alts": [
+        {
+          "comment": "",
+          "n": 1,
+          "name": "틀린 글자만 빨갛게 (계속 진행)",
+          "picked": true
+        }
+      ],
+      "answer": "",
+      "comment": "",
+      "id": "typo-feedback",
+      "title": "타이핑 중 오타 표시"
+    },
+    {
+      "alts": [
+        {
+          "comment": "",
+          "n": 4,
+          "name": "허용 답안 + '맞은 걸로 처리' 버튼",
+          "picked": true
+        }
+      ],
+      "answer": "",
+      "comment": "",
+      "id": "meaning-grading",
+      "title": "뜻 채점 방식 (가장 어려운 부분)"
+    },
+    {
+      "alts": [
+        {
+          "comment": "",
+          "n": 4,
+          "name": "'모르겠어요' 버튼",
+          "picked": true
+        }
+      ],
+      "answer": "",
+      "comment": "",
+      "id": "wrong-loop",
+      "title": "뜻을 틀렸을 때 다시 입력하는 방식"
+    },
+    {
+      "alts": [
+        {
+          "comment": "",
+          "n": 1,
+          "name": "하나로 합침 (틀린 문장 목록)",
+          "picked": true
+        }
+      ],
+      "answer": "",
+      "comment": "",
+      "id": "wrongdb",
+      "title": "오답DB에 무엇을 기록할지"
+    },
+    {
+      "alts": [
+        {
+          "comment": "",
+          "n": 1,
+          "name": "오답만 모아 한 번에 복습",
+          "picked": true
+        }
+      ],
+      "answer": "",
+      "comment": "",
+      "id": "review-mode",
+      "title": "오답 복습 모드"
+    }
+  ],
+  "lines": [],
+  "lrev": {},
+  "mt": {
+    "flow": "2026-12-01T09:36:23.814Z",
+    "layout": "2026-12-01T09:35:47.823Z",
+    "meaning-grading": "2026-12-01T09:37:27.308Z",
+    "review-mode": "2026-12-01T09:38:22.700Z",
+    "target-lang": "2026-12-01T09:43:27.432Z",
+    "typo-feedback": "2026-12-01T09:36:52.717Z",
+    "wrong-loop": "2026-12-01T09:37:52.466Z",
+    "wrongdb": "2026-12-01T09:38:10.684Z"
+  },
+  "note": "items = only items with a pick/comment/answer; lines = only edited or dropped lines",
+  "picked": 8,
+  "rev": {
+    "sentence-input": 1,
+    "stats": 1
+  },
+  "savedAt": "2026-12-01T09:43:39.547Z",
+  "title": "언어공부 타자연습 시안 검토",
+  "total": 10
+}
