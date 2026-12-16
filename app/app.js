@@ -347,6 +347,49 @@
   window.addEventListener('resize', fit);
   if (window.ResizeObserver) new ResizeObserver(function () { $('#ttWrap').style.height = Math.ceil($('#tt').offsetHeight * SCALE) + 'px'; }).observe($('#tt'));
 
+  /* ---------- 원고지 칸: 연습 글자를 한 칸에 한 글자씩 ---------- */
+  // 원문·채점 줄·긴 글 줄의 글자를 <span class="gc">로 나누고, 후리가나(ruby)는 칸 위 여백에 올린다.
+  // 화면 코드는 그대로 innerHTML을 쓰고, 바뀐 뒤 여기서 칸으로 바꾼다(여러 번 돌아도 결과가 같다).
+  var GK_SEL = '#textJp, #target, .lt-lines .src';
+  var GK_SKIP = { tip: 1, nogk: 1, extra: 1, 'lk-ins': 1, grt: 1 };
+  function gkSkip(el) { for (var i = 0; i < el.classList.length; i++) if (GK_SKIP[el.classList[i]]) return true; return false; }
+  function gkCells(text) {
+    var f = document.createDocumentFragment();
+    Array.from(text).forEach(function (ch) {
+      if (ch === '\n' || ch === '\r') return;
+      var c = document.createElement('span'); c.className = 'gc'; c.textContent = ch; f.appendChild(c);
+    });
+    return f;
+  }
+  function gkWalk(el) {
+    Array.from(el.childNodes).forEach(function (n) {
+      if (n.nodeType === 3) { if (n.nodeValue) el.replaceChild(gkCells(n.nodeValue), n); return; }
+      if (n.nodeType !== 1 || n.classList.contains('gc') || gkSkip(n)) return;
+      if (n.tagName === 'RUBY') {
+        var g = document.createElement('span'), rt = n.querySelector('rt'), t = document.createElement('span');
+        g.className = 'gr'; t.className = 'grt'; t.textContent = rt ? rt.textContent : '';
+        if (rt) rt.remove();
+        Array.from(n.childNodes).forEach(function (k) { if (k.nodeName !== 'RP') g.appendChild(k); });
+        gkWalk(g); g.appendChild(t); el.replaceChild(g, n); return;
+      }
+      gkWalk(n);
+    });
+  }
+  function gkFit(el) {
+    var cw = parseFloat(getComputedStyle(el).getPropertyValue('--cw')) || 30, p = el.parentElement; if (!p) return;
+    var ps = getComputedStyle(p), avail = p.clientWidth - parseFloat(ps.paddingLeft) - parseFloat(ps.paddingRight);
+    var n = Math.max(4, Math.floor(avail / cw)), w = n * cw + 'px';
+    if (el.style.width !== w) el.style.width = w;
+  }
+  function genko(root) {
+    Array.prototype.forEach.call((root || view).querySelectorAll(GK_SEL), function (el) {
+      if (el.classList.contains('plain')) { el.classList.remove('gk'); el.style.width = ''; return; }
+      el.classList.add('gk'); gkWalk(el); gkFit(el);
+    });
+  }
+  if (window.MutationObserver) new MutationObserver(function () { genko(); }).observe(view, { childList: true, subtree: true });
+  window.addEventListener('resize', function () { genko(); });
+
   /* ---------- 화면 전환 ---------- */
   var TITLES = {
     kana: '자 리 연 습', word: '낱 말 연 습', practice: '짧 은 글 연 습', long: '긴 글 연 습', game: '놀 이',
@@ -638,7 +681,7 @@
           : '영문 상태에서는 로마자가 가나로 바뀌어요(ん은 nn). 일본어 키보드로 가나를 직접 쳐도 돼요.') + '</div></div>' +
       '<div class="stage" id="stage"></div>';
     updateGoal(); updateTarget(); bindWordEvents();
-    if (write) { $('#textJp').innerHTML = '<span style="font-size:13px;color:var(--muted)">이 뜻을 일본어로 쓰세요 ▸ </span>' + esc(c.meanings[0]); }
+    if (write) { $('#textJp').classList.add('plain'); $('#textJp').innerHTML = '<span style="font-size:13px;color:var(--muted)">이 뜻을 일본어로 쓰세요 ▸ </span>' + esc(c.meanings[0]); }
     else renderText();
     var inp = $('#typeIn'); inp.focus();
     // 컴퓨터의 IME는 조합 중에 input 이벤트를 주고 마지막에 한꺼번에 확정하므로, 시작 시각과 키 수는 keydown에서 센다.

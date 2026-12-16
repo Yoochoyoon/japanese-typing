@@ -1,6 +1,6 @@
 # 일본어 타자연습
 
-한컴타자연습 2007의 화면 구성(나무 틀, 초록 칠판 정보창, 빨간 입력 띠)을 따라 만든 **일본어 학습용 타자 연습** 웹앱이에요.
+한컴타자연습 2007의 메뉴 구성을 바탕으로, 원고지·모눈 공책처럼 꾸민 **일본어 학습용 타자 연습** 웹앱이에요. 연습 글자는 원고지처럼 한 칸에 한 글자씩 들어가고, 후리가나는 칸 위 여백에 달려요.
 타자 연습에 한자 채점, 뜻 입력, 오답 복습, 간격 반복, 단어장 같은 학습 기능을 더했어요. 한컴의 로고·그림·캐릭터는 쓰지 않았어요.
 
 ## 실행
@@ -35,7 +35,7 @@ AI 기능(뜻 확인, 틀린 이유, 문장 자동 채우기, 후리가나·번�
 
 ## 폴더
 
-- `app/` 앱 소스 (`index.html`, `style.css`, `hancom.css`, `kana.js`, `data.js`, `levels.js`, `app.js`), 테스트 `app/test/kana.test.js`, `app/test/levels.test.js`
+- `app/` 앱 소스 (`index.html`, `style.css`, `genko.css`, `kana.js`, `data.js`, `levels.js`, `app.js`), 테스트 `app/test/kana.test.js`, `app/test/levels.test.js`
 - `review/` 설계 검토 기록과 한컴타자연습 2007 참고 메모
 
 ## 테스트

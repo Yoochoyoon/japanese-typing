@@ -1,4 +1,4 @@
-"""index.html + style.css + hancom.css + kana.js + data.js + levels.js + app.js 를 한 파일(dist/typing.html)로 묶는다.
+"""index.html + style.css + genko.css + kana.js + data.js + levels.js + app.js 를 한 파일(dist/typing.html)로 묶는다.
 
 사용: python build.py   (app 폴더에서)
 """
@@ -14,7 +14,7 @@ def read(name):
 
 
 def main():
-    css = read('style.css') + '\n' + read('hancom.css')
+    css = read('style.css') + '\n' + read('genko.css')
     body = re.search(r'<body>(.*)</body>', read('index.html'), re.S).group(1)
     body = re.sub(r'<script src="[^"]+"></script>\s*', '', body).strip()
     for name in ('app.js', 'data.js', 'kana.js', 'levels.js'):
