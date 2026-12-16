@@ -489,8 +489,13 @@
     return { id: 'w:' + w + ':' + r, text: w, reading: r || w, meanings: ms, tags: [], words: [{ w: w, r: r, m: m.replace(/\|/g, ', ') }], isWord: true };
   }
   function wordQueue() {
-    var g = P.wgroup || '', list;
+    var g = P.wgroup || '', list, m;
     if (g === '@vocab') list = S.vocab.map(function (v) { return wordItem(v.w, v.r, v.m, v); });
+    else if ((m = /^@(N\d)(?::(\d+))?$/.exec(g))) {
+      var ws = (LV[m[1]] && LV[m[1]].words) || [];
+      if (m[2] !== undefined) ws = ws.slice(+m[2] * 50, +m[2] * 50 + 50);
+      list = ws.map(function (x) { return wordItem(x.w, x.r, x.m, findVocab(x.w, x.r) || null); });
+    }
     else list = JP_DATA.BASIC_WORDS.filter(function (x) { return !g || x.g === g; }).map(function (x) { return wordItem(x.w, x.r, x.m, null); });
     return shuffle(list).slice(0, S.settings.wordN || 20);
   }
@@ -593,6 +598,12 @@
       : P.mode === 'review' ? '<span>오답 복습 · 남은 ' + (P.queue.length - P.i + 1) + '</span>'
       : word ? '<select id="wgSel" aria-label="낱말 묶음"><option value="">기초 낱말 전체</option>' +
         JP_DATA.WORD_GROUPS.map(function (g) { return '<option' + (g === P.wgroup ? ' selected' : '') + '>' + esc(g) + '</option>'; }).join('') +
+        LV.order.map(function (lv) {
+          var n = ((LV[lv] && LV[lv].words) || []).length; if (!n) return '';
+          var o = '<optgroup label="JLPT ' + lv + ' (' + n + ')"><option value="@' + lv + '"' + (P.wgroup === '@' + lv ? ' selected' : '') + '>' + lv + ' 전체</option>';
+          for (var k = 0; k * 50 < n; k++) o += '<option value="@' + lv + ':' + k + '"' + (P.wgroup === '@' + lv + ':' + k ? ' selected' : '') + '>' + lv + ' ' + (k * 50 + 1) + '~' + Math.min(n, k * 50 + 50) + '</option>';
+          return o + '</optgroup>';
+        }).join('') +
         '<option value="@vocab"' + (P.wgroup === '@vocab' ? ' selected' : '') + '>내 단어장 (' + S.vocab.length + ')</option></select>'
       : '<select id="tagSel" aria-label="문장 묶음"><option value="">내 문장 전체</option>' +
         Object.keys(tags).map(function (t) { return '<option' + (t === P.tag ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join('') +
@@ -652,7 +663,7 @@
       $('#gradeSel').onchange = function () { S.settings.grade = this.value; save(); P.i = Math.max(0, P.i - 1); nextSentence(); };
     }
     var ts = $('#tagSel'); if (ts) ts.onchange = function () { P.tag = this.value; S.settings.level = P.tag; save(); buildQueue(); nextSentence(); };
-    var wg = $('#wgSel'); if (wg) wg.onchange = function () { P.wgroup = this.value; startWordSession(); };
+    var wg = $('#wgSel'); if (wg) wg.onchange = function () { P.wgroup = this.value; S.settings.wgroup = P.wgroup; save(); startWordSession(); };
     updateBoard();
   }
   /* ---------- 칠판 정보창 · 캐릭터 ---------- */
@@ -1849,13 +1860,14 @@
   var G = null;
   function gameState() { S.games = S.games || { rain: { best: 0 }, mine: { best: 0 } }; return S.games; }
   function stopGame() { bgmMode('calm'); if (G) { G.stop = true; if (G.raf) cancelAnimationFrame(G.raf); if (G.tm) clearInterval(G.tm); } G = null; }
-  function gameOpt() { var o = S.settings; return { src: o.gSrc || 'basic', read: o.gRead !== false, mean: !!o.gMean }; }
+  function gameOpt() { var o = S.settings, src = o.gSrc || 'basic'; if (LV[src] && !LV[src].words.length) src = 'basic'; return { src: src, read: o.gRead !== false, mean: !!o.gMean }; }
   function hira(s) { return Kana.kataToHira(String(s || '')); }
   // 낱말 묶음: 기초 낱말 / 내 단어장 / 둘 다. 표기(또는 읽기)가 같은 것은 하나만
   function gamePool(maxLen) {
     var o = gameOpt(), list = [], seen = {};
-    if (o.src !== 'vocab') JP_DATA.BASIC_WORDS.forEach(function (x) { list.push({ w: x.w, r: x.r, m: x.m.split('|')[0] }); });
-    if (o.src !== 'basic') S.vocab.forEach(function (v) { list.push({ w: v.w, r: v.r || '', m: String(v.m).split(/[,，|]/)[0].trim() }); });
+    if (LV[o.src]) LV[o.src].words.forEach(function (x) { list.push({ w: x.w, r: x.r, m: String(x.m).split('|')[0] }); });
+    else if (o.src !== 'vocab') JP_DATA.BASIC_WORDS.forEach(function (x) { list.push({ w: x.w, r: x.r, m: x.m.split('|')[0] }); });
+    if (o.src === 'vocab' || o.src === 'both') S.vocab.forEach(function (v) { list.push({ w: v.w, r: v.r || '', m: String(v.m).split(/[,，|]/)[0].trim() }); });
     return shuffle(list.filter(function (x) {
       var k = hira(x.r || x.w); if (!x.w || seen[k] || x.w.length > maxLen) return false; seen[k] = 1; return true;
     }));
@@ -1874,7 +1886,8 @@
       '<button class="g-card" id="gRain"><span class="g-ico" aria-hidden="true">☔</span><b>단어 소나기</b><span>하늘에서 떨어지는 낱말을 땅에 닿기 전에 쳐서 없애요. 놓치면 땅이 하나씩 잠겨요.</span><em>최고 ' + gs.rain.best + '점</em></button>' +
       '<button class="g-card" id="gMine"><span class="g-ico" aria-hidden="true">⛏️</span><b>보물 캐기</b><span>바위에 적힌 낱말을 쳐서 깨고 보석을 캐요. 시계는 시간을, 폭탄은 옆 바위까지 깨 줘요.</span><em>최고 ' + gs.mine.best + '점</em></button></div>' +
       '<div class="card g-opt"><b>놀이 설정</b>' +
-      '<label>낱말 <select id="gSrc"><option value="basic">기초 낱말</option><option value="vocab">내 단어장 (' + S.vocab.length + ')</option><option value="both">둘 다</option></select></label>' +
+      '<label>낱말 <select id="gSrc"><option value="basic">기초 낱말</option><option value="vocab">내 단어장 (' + S.vocab.length + ')</option><option value="both">둘 다</option>' +
+        LV.order.filter(function (lv) { return LV[lv].words.length; }).map(function (lv) { return '<option value="' + lv + '">JLPT ' + lv + '</option>'; }).join('') + '</select></label>' +
       '<label><input type="checkbox" id="gRead"' + (o.read ? ' checked' : '') + '> 읽기 보이기</label>' +
       '<label><input type="checkbox" id="gMean"' + (o.mean ? ' checked' : '') + '> 뜻만 보고 치기 (어려움)</label>' +
       '<div class="hint">로마자(영문 상태)나 가나로 읽기를 쳐도 되고, IME로 한자까지 바꿔 쳐도 돼요. 맞으면 Enter 없이 바로 없어져요. 놓친 낱말은 끝나고 단어장에 넣을 수 있어요.</div></div>';
