@@ -62,7 +62,7 @@ body { margin: 0; overflow: auto; background: #d9ddd2; background-image: radial-
 
 /* 정보창: 칠판 대신 초록 테두리 기록표 */
 .board { background: #fffdf6; border: 1.5px solid var(--grid); border-radius: 0; padding: 6px 10px; color: var(--ink); font: 14px/1.6 "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
-  background-image: linear-gradient(rgba(140, 191, 150, .22) 1px, transparent 1px); background-size: 100% 22.4px; }
+  background-image: linear-gradient(transparent calc(1.6em - 1px), rgba(140, 191, 150, .3) calc(1.6em - 1px)); background-size: 100% 1.6em; background-position: 0 6px; }
 .board b { color: var(--pen); }
 .board .w2 { color: var(--muted); }
 .board .lab { display: inline-block; min-width: 52px; color: var(--muted); }
@@ -212,9 +212,8 @@ body { margin: 0; overflow: auto; background: #d9ddd2; background-image: radial-
 .stage-list .best { float: right; color: var(--accent); font-size: 11px; }
 
 /* 결과 팝업: 빨간 펜 채점 */
-.pop-back { position: absolute; inset: 0; background: rgba(40, 55, 40, .25); display: grid; place-items: center; z-index: 30; }
-.pop { width: 380px; max-width: 92%; background: #fffdf6; border: 1.5px solid var(--grid); border-radius: 2px; box-shadow: 6px 6px 0 rgba(140, 191, 150, .45), 0 10px 30px rgba(0, 0, 0, .25); padding: 12px 16px 14px;
-  background-image: repeating-linear-gradient(0deg, transparent 0 27px, rgba(140, 191, 150, .3) 27px 28px); }
+.pop-back { position: absolute; inset: 0; background: rgba(40, 55, 40, .38); display: grid; place-items: center; z-index: 30; }
+.pop { width: 380px; max-width: 92%; background: #fffdf6; border: 1.5px solid var(--grid); border-radius: 2px; box-shadow: 6px 6px 0 rgba(140, 191, 150, .45), 0 10px 30px rgba(0, 0, 0, .25); padding: 12px 16px 14px; }
 .pop .ph { text-align: center; margin: -2px auto 10px; width: max-content; background: none; border: 2px solid var(--red); border-radius: 50%; color: var(--red); padding: 4px 22px; font-weight: 700; letter-spacing: .15em; font-size: 15px; transform: rotate(-3deg); }
 .pop .pb { display: grid; grid-template-columns: 96px 1fr; gap: 12px; align-items: center; }
 .pop .board { font-size: 15px; }
@@ -253,6 +252,15 @@ body { margin: 0; overflow: auto; background: #d9ddd2; background-image: radial-
 .bye { text-align: center; padding: 40px 0; }
 .bye .big { font: 700 28px var(--mincho); letter-spacing: .2em; color: var(--ink); }
 
+/* 설정·기록 카드 */
+.tt { accent-color: var(--accent); }
+.tt .card h2 { color: var(--accent); font-size: 17px; border-bottom: 1.5px solid var(--grid); padding-bottom: 6px; margin-bottom: 12px; }
+.tt .card label.row > span:last-child:has(> input[type=number]) { display: grid; grid-template-columns: 80px 36px; gap: 6px; align-items: center; }
+.tt .stat { background: #fffdf6; border: 1.5px solid var(--grid); border-radius: 0; box-shadow: 3px 3px 0 rgba(140, 191, 150, .25); }
+.tt .stat .n { font-family: var(--mincho); color: var(--ink); }
+.tt .bar { background: #fff; border: 1px solid #9fb8a2; border-radius: 0; }
+.tt .bar > i { background: var(--accent); }
+.tt td.jp { font-family: var(--mincho); }
 /* 표 */
 .tt table { font-size: 14px; }
 .tt th { color: var(--accent); }
