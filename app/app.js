@@ -55,7 +55,18 @@
     var t = document.createElement('div'); t.className = 'toast'; t.textContent = m; document.body.appendChild(t);
     setTimeout(function () { t.remove(); }, 2400);
   }
-  function byId(id) { return S.sentences.filter(function (s) { return s.id === id; })[0]; }
+  var LV = window.JP_LEVELS || { order: [] };
+  var LV_CACHE = {};
+  // 급수 기본 문장을 연습용 문장 객체로 바꾼다. 내 문장 목록(S.sentences)에는 넣지 않는다
+  function levelSentences(lv) {
+    var src = (LV[lv] && LV[lv].sentences) || [], c = LV_CACHE[lv];
+    if (!c || c.src !== src || c.n !== src.length) LV_CACHE[lv] = c = { src: src, n: src.length, list: src.map(function (x) {
+      return { id: 'b:' + x.id, text: x.t, reading: x.r, meanings: x.m.slice(), tags: [lv], words: parseWords(x.words), builtin: true };
+    }) };
+    return c.list;
+  }
+  function allSentences() { return LV.order.reduce(function (a, lv) { return a.concat(levelSentences(lv)); }, S.sentences); }
+  function byId(id) { return allSentences().filter(function (s) { return s.id === id; })[0]; }
   function shuffle(a) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
   function dayKey(d) { d = d || new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
   /* ---------- AI (아티팩트의 sample 기능. 가장 저렴한 'quick' 등급만 사용) ---------- */
@@ -118,7 +129,7 @@
     e.box = nb; e.due = addDays(INTERVALS[nb]);
   }
   function scheduleSentence(id, good) { schedule(S.srs[id] || (S.srs[id] = {}), good); }
-  function dueSentences() { var t = dayKey(); return S.sentences.filter(function (s) { var e = S.srs[s.id]; return e && e.due <= t; }); }
+  function dueSentences() { var t = dayKey(); return allSentences().filter(function (s) { var e = S.srs[s.id]; return e && e.due <= t; }); }
   function dueVocab() { var t = dayKey(); return S.vocab.filter(function (v) { return !v.due || v.due <= t; }); }
   function dueCount() { return dueSentences().length + dueVocab().length; }
   function updateDueBadge() { var b = $('#dueBadge'), n = dueCount(); if (b) { b.textContent = n; b.hidden = !n; } }
@@ -466,7 +477,7 @@
     startPractice('practice', false, true);
   }
   function startPractice(mode, weak, due) {
-    P = { mode: mode, weak: !!weak, due: !!due, tag: P && P.mode === mode ? P.tag : '', wgroup: P && P.mode === mode ? P.wgroup : '', queue: [], i: 0 };
+    P = { mode: mode, weak: !!weak, due: !!due, tag: P && P.mode === mode ? P.tag : (mode === 'practice' && S.settings.level) || '', wgroup: P && P.mode === mode ? P.wgroup : (mode === 'word' && S.settings.wgroup) || '', queue: [], i: 0 };
     if (mode === 'word') { startWordSession(); return; }
     buildQueue();
     nextSentence();
@@ -528,7 +539,7 @@
   function weakQueue() {
     var top = weakChars().slice(0, 10), score = {};
     top.forEach(function (k) { score[k] = S.chars[k].miss / S.chars[k].seen; });
-    var list = S.sentences.map(function (s) {
+    var list = allSentences().map(function (s) {
       var sc = 0; Array.from(s.text).forEach(function (ch) { if (score[ch]) sc += score[ch]; });
       return { s: s, sc: sc };
     }).filter(function (x) { return x.sc > 0; })
@@ -544,7 +555,9 @@
     if (P.weak) { P.queue = weakQueue(); P.i = 0; return; }
     if (P.due) { P.queue = shuffle(dueSentences()); P.i = 0; return; }
     var list = S.sentences;
-    if (P.mode === 'review') list = list.filter(function (s) { return S.wrong[s.id]; });
+    if (P.tag && P.tag.charAt(0) === '@' && !levelSentences(P.tag.slice(1)).length) P.tag = '';   // 아직 데이터가 없는 급
+    if (P.mode === 'review') list = allSentences().filter(function (s) { return S.wrong[s.id]; });
+    else if (P.tag && P.tag.charAt(0) === '@') list = levelSentences(P.tag.slice(1));
     else if (P.tag) list = list.filter(function (s) { return s.tags.indexOf(P.tag) >= 0; });
     P.queue = shuffle(list); P.i = 0;
   }
@@ -581,8 +594,9 @@
       : word ? '<select id="wgSel" aria-label="낱말 묶음"><option value="">기초 낱말 전체</option>' +
         JP_DATA.WORD_GROUPS.map(function (g) { return '<option' + (g === P.wgroup ? ' selected' : '') + '>' + esc(g) + '</option>'; }).join('') +
         '<option value="@vocab"' + (P.wgroup === '@vocab' ? ' selected' : '') + '>내 단어장 (' + S.vocab.length + ')</option></select>'
-      : '<select id="tagSel" aria-label="태그"><option value="">전체 문장</option>' +
-        Object.keys(tags).map(function (t) { return '<option' + (t === P.tag ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join('') + '</select>';
+      : '<select id="tagSel" aria-label="문장 묶음"><option value="">내 문장 전체</option>' +
+        Object.keys(tags).map(function (t) { return '<option' + (t === P.tag ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join('') +
+        LV.order.map(function (lv) { var n = levelSentences(lv).length; return '<option value="@' + lv + '"' + ('@' + lv === P.tag ? ' selected' : '') + (n ? '' : ' disabled') + '>JLPT ' + lv + ' 기본 문장 (' + n + ')</option>'; }).join('') + '</select>';
     var nxt = P.queue[P.i], best = todayBest();
     view.innerHTML =
       '<div class="ptop"><div class="wp"><div class="lab2">현재 연습</div>' + left +
@@ -637,7 +651,7 @@
       $('#furi').onchange = function () { S.settings.furigana = this.checked; save(); updateTarget(); updateReadLine(); inp.focus(); };
       $('#gradeSel').onchange = function () { S.settings.grade = this.value; save(); P.i = Math.max(0, P.i - 1); nextSentence(); };
     }
-    var ts = $('#tagSel'); if (ts) ts.onchange = function () { P.tag = this.value; buildQueue(); nextSentence(); };
+    var ts = $('#tagSel'); if (ts) ts.onchange = function () { P.tag = this.value; S.settings.level = P.tag; save(); buildQueue(); nextSentence(); };
     var wg = $('#wgSel'); if (wg) wg.onchange = function () { P.wgroup = this.value; startWordSession(); };
     updateBoard();
   }
@@ -1224,7 +1238,7 @@
     var top = weak.slice(0, 10), n = weakQueue().length;
     h += '<div class="scroll"><table><thead><tr><th>한자</th><th>틀림 / 연습</th><th>틀린 뒤 연속 정답</th><th>나오는 문장</th></tr></thead><tbody>' +
       top.map(function (k) {
-        var e = S.chars[k], cnt = S.sentences.filter(function (s) { return s.text.indexOf(k) >= 0; }).length;
+        var e = S.chars[k], cnt = allSentences().filter(function (s) { return s.text.indexOf(k) >= 0; }).length;
         return '<tr><td class="jp" style="font-size:20px">' + esc(k) + '</td><td>' + e.miss + ' / ' + e.seen + ' (' + Math.round(e.miss / e.seen * 100) + '%)</td><td>' + e.ok + ' / 5</td><td>' + cnt + '문장</td></tr>';
       }).join('') + '</tbody></table></div>' +
       '<p class="hint">틀린 뒤 연속 5번 맞히면 약한 한자에서 빠져요.' + (beaten ? ' 극복한 한자 ' + beaten + '개.' : '') + '</p>' +
