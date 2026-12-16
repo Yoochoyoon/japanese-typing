@@ -35,7 +35,11 @@ L.order.forEach(function (lv) {
   d.longs.forEach(function (t, i) {
     if (t.id !== lv + '-L' + (i + 1)) err(lv + ' 긴 글 id ' + t.id);
     if (!t.ruby || t.ruby.length !== t.paras.length) err(t.id + ' ruby 문단 수');
-    else t.paras.forEach(function (p, j) { if (plain(t.ruby[j]) !== p) err(t.id + ' 문단 ' + j + ' ruby가 원문과 다름'); });
+    else t.paras.forEach(function (p, j) {
+      if (plain(t.ruby[j]) !== p) err(t.id + ' 문단 ' + j + ' ruby가 원문과 다름');
+      var bare = t.ruby[j].replace(/\{[^}]*\}/g, '').match(/[\u4e00-\u9fff々]/g);
+      if (bare) err(t.id + ' 문단 ' + j + ' 읽기 없는 한자: ' + bare.join(''));
+    });
     var n = t.paras.join('').length, want = LEN[lv][i];
     if (n < want * 0.7 || n > want * 1.3) err(t.id + ' 길이 ' + n + ' (기준 ' + want + ')');
   });
