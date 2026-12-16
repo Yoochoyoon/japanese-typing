@@ -365,6 +365,10 @@ body { margin: 0; overflow: auto; background: #d9ddd2; background-image: radial-
 .bye { text-align: center; padding: 40px 0; }
 .bye .big { font: 700 28px var(--mincho); letter-spacing: .2em; color: var(--ink); }
 
+/* 맞음·틀림 안내 */
+.tt .msg { background: #fffdf6; border: 1px solid #b7cbb8; border-left: 3px solid var(--grid); border-radius: 0; color: var(--ink); }
+.tt .msg.ok { border-left-color: var(--accent); color: var(--ok); }
+.tt .msg.bad { border-left-color: var(--red); color: var(--red); }
 /* 설정·기록 카드 */
 .tt { accent-color: var(--accent); }
 .tt .card h2 { color: var(--accent); font-size: 17px; border-bottom: 1.5px solid var(--grid); padding-bottom: 6px; margin-bottom: 12px; }
