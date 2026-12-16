@@ -396,10 +396,10 @@
   /* ---------- 처음 화면 (한컴 메인 메뉴 배치) ---------- */
   var MENU = [
     { v: 'kana', ico: 'あ', t: '자리 연습', d: '가나를 보고 로마자를 쳐서 자판 자리를 익혀요. あ행부터 한 행씩 늘어나고, 목표 타수와 정확도를 넘기면 다음 단계가 열려요. 가상 키보드에 칠 키와 손가락이 표시돼요.' },
-    { v: 'word', ico: '語', t: '낱말 연습', d: '기초 낱말 100개와 내 단어장 낱말을 하나씩 한자까지 변환해서 쳐요. 다 치면 뜻을 한국어로 입력해요. 틀린 낱말은 단어장에 들어가 복습 일정이 잡혀요.' },
+    { v: 'word', ico: '語', t: '낱말 연습', d: 'JLPT N3·N2·N1 낱말(급마다 500개), 기초 낱말 100개, 내 단어장 낱말을 하나씩 한자까지 변환해서 쳐요. 다 치면 뜻을 한국어로 입력해요. 틀린 낱말은 단어장에 들어가 복습 일정이 잡혀요.' },
     { v: 'practice', ico: '文', t: '짧은 글 연습', d: '짧은 문장을 한자 포함 원문 기준으로 쳐요. 틀린 글자만 짚어 주고, 다 치면 뜻을 입력해요. 모르는 단어는 마우스를 올려 단어장에 저장해요. 틀리면 오답DB에 쌓여요.' },
     { v: 'long', ico: '書', t: '긴 글 연습', d: '일본 문학 작품(저작권 만료)이나 직접 붙여 넣은 글을 문단별로 쳐요. 실시간으로 타수와 정확도를 보여주고, 다 치면 번역을 적어 보거나 AI 번역·해설을 볼 수 있어요.' },
-    { v: 'game', ico: '遊', t: '놀이', d: '단어 소나기(떨어지는 낱말 치기)와 보물 캐기(바위 낱말을 쳐서 보석 캐기). 기초 낱말이나 내 단어장 낱말로 놀아요. 놓친 낱말은 단어장에 넣을 수 있어요.' },
+    { v: 'game', ico: '遊', t: '놀이', d: '단어 소나기(떨어지는 낱말 치기)와 보물 캐기(바위 낱말을 쳐서 보석 캐기). JLPT 급수 낱말(기본)이나 기초 낱말, 내 단어장 낱말로 놀아요. 놓친 낱말은 단어장에 넣을 수 있어요.' },
     { v: 'settings', ico: '設', t: '환경 설정', d: '채점 기준, 후리가나, 목표 타수·정확도, 하루 목표, 1회 연습 개수, AI 도우미, 기록 백업을 설정해요.' },
     { v: 'end', ico: '終', t: '끝', d: '오늘 연습을 마쳐요.' }
   ];
@@ -1876,13 +1876,23 @@
   var G = null;
   function gameState() { S.games = S.games || { rain: { best: 0 }, mine: { best: 0 } }; return S.games; }
   function stopGame() { bgmMode('calm'); if (G) { G.stop = true; if (G.raf) cancelAnimationFrame(G.raf); if (G.tm) clearInterval(G.tm); } G = null; }
-  function gameOpt() { var o = S.settings, src = o.gSrc || 'basic'; if (LV[src] && !LV[src].words.length) src = 'basic'; return { src: src, read: o.gRead !== false, mean: !!o.gMean }; }
+  function lvHas(lv) { return !!(LV[lv] && LV[lv].words.length); }
+  // 기본은 JLPT 낱말: 짧은 글에서 고른 급수, 없으면 N3
+  function gameOpt() {
+    var o = S.settings;
+    if (!o.gSrc2) { if (o.gSrc === 'basic') delete o.gSrc; o.gSrc2 = 1; } // 예전 기본값(기초 낱말)은 한 번만 JLPT로 바꿈
+    var src = o.gSrc, lv = String(o.level || '').replace('@', '');
+    if (!src) src = lvHas(lv) ? lv : 'N3';
+    if (src === 'jlpt' && !LV.order.some(lvHas)) src = 'basic';
+    if (LV.order.indexOf(src) >= 0 && !lvHas(src)) src = 'basic';
+    return { src: src, read: o.gRead !== false, mean: !!o.gMean }; }
   function hira(s) { return Kana.kataToHira(String(s || '')); }
-  // 낱말 묶음: 기초 낱말 / 내 단어장 / 둘 다. 표기(또는 읽기)가 같은 것은 하나만
+  // 낱말 묶음: JLPT 급수(기본) / JLPT 전체 / 기초 낱말 / 내 단어장 / 둘 다. 표기(또는 읽기)가 같은 것은 하나만
   function gamePool(maxLen) {
     var o = gameOpt(), list = [], seen = {};
-    if (LV[o.src]) LV[o.src].words.forEach(function (x) { list.push({ w: x.w, r: x.r, m: String(x.m).split('|')[0] }); });
-    else if (o.src !== 'vocab') JP_DATA.BASIC_WORDS.forEach(function (x) { list.push({ w: x.w, r: x.r, m: x.m.split('|')[0] }); });
+    var lvs = o.src === 'jlpt' ? LV.order : LV.order.indexOf(o.src) >= 0 ? [o.src] : [];
+    lvs.forEach(function (lv) { (LV[lv].words || []).forEach(function (x) { list.push({ w: x.w, r: x.r, m: String(x.m).split('|')[0] }); }); });
+    if (!lvs.length && o.src !== 'vocab') JP_DATA.BASIC_WORDS.forEach(function (x) { list.push({ w: x.w, r: x.r, m: x.m.split('|')[0] }); });
     if (o.src === 'vocab' || o.src === 'both') S.vocab.forEach(function (v) { list.push({ w: v.w, r: v.r || '', m: String(v.m).split(/[,，|]/)[0].trim() }); });
     return shuffle(list.filter(function (x) {
       var k = hira(x.r || x.w); if (!x.w || seen[k] || x.w.length > maxLen) return false; seen[k] = 1; return true;
@@ -1902,8 +1912,10 @@
       '<button class="g-card" id="gRain"><span class="g-ico" aria-hidden="true">☔</span><b>단어 소나기</b><span>하늘에서 떨어지는 낱말을 땅에 닿기 전에 쳐서 없애요. 놓치면 땅이 하나씩 잠겨요.</span><em>최고 ' + gs.rain.best + '점</em></button>' +
       '<button class="g-card" id="gMine"><span class="g-ico" aria-hidden="true">⛏️</span><b>보물 캐기</b><span>바위에 적힌 낱말을 쳐서 깨고 보석을 캐요. 시계는 시간을, 폭탄은 옆 바위까지 깨 줘요.</span><em>최고 ' + gs.mine.best + '점</em></button></div>' +
       '<div class="card g-opt"><b>놀이 설정</b>' +
-      '<label>낱말 <select id="gSrc"><option value="basic">기초 낱말</option><option value="vocab">내 단어장 (' + S.vocab.length + ')</option><option value="both">둘 다</option>' +
-        LV.order.filter(function (lv) { return LV[lv].words.length; }).map(function (lv) { return '<option value="' + lv + '">JLPT ' + lv + '</option>'; }).join('') + '</select></label>' +
+      '<label>낱말 <select id="gSrc">' +
+        LV.order.filter(lvHas).map(function (lv) { return '<option value="' + lv + '">JLPT ' + lv + ' (' + LV[lv].words.length + ')</option>'; }).join('') +
+        (LV.order.some(lvHas) ? '<option value="jlpt">JLPT 전체</option>' : '') +
+        '<option value="basic">기초 낱말</option><option value="vocab">내 단어장 (' + S.vocab.length + ')</option><option value="both">기초 + 내 단어장</option></select></label>' +
       '<label><input type="checkbox" id="gRead"' + (o.read ? ' checked' : '') + '> 읽기 보이기</label>' +
       '<label><input type="checkbox" id="gMean"' + (o.mean ? ' checked' : '') + '> 뜻만 보고 치기 (어려움)</label>' +
       '<div class="hint">로마자(영문 상태)나 가나로 읽기를 쳐도 되고, IME로 한자까지 바꿔 쳐도 돼요. 맞으면 Enter 없이 바로 없어져요. 놓친 낱말은 끝나고 단어장에 넣을 수 있어요.</div></div>';
@@ -1958,7 +1970,7 @@
   function startRain() {
     stopGame();
     bgmMode('game'); var o = gameOpt(), pool = gamePool(6);
-    if (pool.length < 5) { toast('낱말이 너무 적어요. 놀이 설정에서 기초 낱말을 골라 주세요.'); renderGame(); return; }
+    if (pool.length < 5) { toast('낱말이 너무 적어요. 놀이 설정에서 JLPT 급수를 골라 주세요.'); renderGame(); return; }
     var inp = gameShell('<span>점수 <b id="gScore">0</b></span><span>단계 <b id="gLv">1</b></span><span>맞힘 <b id="gHit">0</b></span><span class="g-life" id="gLife" aria-label="남은 땅"></span>');
     var f = $('#gf'), W = f.clientWidth, H = f.clientHeight;
     f.insertAdjacentHTML('beforeend', '<div class="g-ground" id="gGround">' + new Array(6).join('<i></i>') + '</div>');
@@ -2018,7 +2030,7 @@
   function startMine() {
     stopGame();
     bgmMode('game'); var o = gameOpt(), pool = gamePool(7);
-    if (pool.length < 12) { toast('낱말이 너무 적어요. 놀이 설정에서 기초 낱말을 골라 주세요.'); renderGame(); return; }
+    if (pool.length < 12) { toast('낱말이 너무 적어요. 놀이 설정에서 JLPT 급수를 골라 주세요.'); renderGame(); return; }
     var inp = gameShell('<span>점수 <b id="gScore">0</b></span><span>깊이 <b id="gLv">1</b>층</span><span>보석 <b id="gHit">0</b></span><span class="g-time">시간 <span class="bar2"><i id="gTimeBar"></i></span> <b id="gTime">' + MINE_T + '</b>초</span>');
     var f = $('#gf');
     G = { kind: 'mine', score: 0, lv: 1, hit: 0, gems: 0, keys: 0, typo: 0, left: MINE_T, tiles: [], missed: [], pi: 0, stop: false };
