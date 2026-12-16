@@ -387,6 +387,10 @@
       el.classList.add('gk'); gkWalk(el); gkFit(el);
     });
   }
+  // 놀이 낱말·제목: 칸 띠(폭은 글자 수만큼). 위치를 재기 전에 바로 칸으로 바꾼다.
+  function gkInline(root) {
+    Array.prototype.forEach.call(root.querySelectorAll('b'), function (b) { b.classList.add('gk', 'gki'); gkWalk(b); });
+  }
   if (window.MutationObserver) new MutationObserver(function () { genko(); }).observe(view, { childList: true, subtree: true });
   window.addEventListener('resize', function () { genko(); });
 
@@ -1952,8 +1956,8 @@
     stopGame();
     var gs = gameState(), o = gameOpt();
     view.innerHTML = '<div class="g-pick">' +
-      '<button class="g-card" id="gRain"><span class="g-ico" aria-hidden="true">☔</span><b>단어 소나기</b><span>하늘에서 떨어지는 낱말을 땅에 닿기 전에 쳐서 없애요. 놓치면 땅이 하나씩 잠겨요.</span><em>최고 ' + gs.rain.best + '점</em></button>' +
-      '<button class="g-card" id="gMine"><span class="g-ico" aria-hidden="true">⛏️</span><b>보물 캐기</b><span>바위에 적힌 낱말을 쳐서 깨고 보석을 캐요. 시계는 시간을, 폭탄은 옆 바위까지 깨 줘요.</span><em>최고 ' + gs.mine.best + '점</em></button></div>' +
+      '<button class="g-card" id="gRain"><span class="g-ico" aria-hidden="true">雨</span><b>단어 소나기</b><span>원고지에서 떨어지는 낱말 띠를 바닥 칸에 닿기 전에 쳐서 없애요. 놓치면 바닥 칸이 하나씩 빨간 펜으로 지워져요.</span><em>최고 ' + gs.rain.best + '점</em></button>' +
+      '<button class="g-card" id="gMine"><span class="g-ico" aria-hidden="true">宝</span><b>보물 캐기</b><span>연필로 칠한 칸에 적힌 낱말을 쳐서 지우고 보석을 찾아요. 시계는 시간을, 폭탄은 옆 칸까지 지워 줘요.</span><em>최고 ' + gs.mine.best + '점</em></button></div>' +
       '<div class="card g-opt"><b>놀이 설정</b>' +
       '<label>낱말 <select id="gSrc">' +
         LV.order.filter(lvHas).map(function (lv) { return '<option value="' + lv + '">JLPT ' + lv + ' (' + LV[lv].words.length + ')</option>'; }).join('') +
@@ -1962,6 +1966,7 @@
       '<label><input type="checkbox" id="gRead"' + (o.read ? ' checked' : '') + '> 읽기 보이기</label>' +
       '<label><input type="checkbox" id="gMean"' + (o.mean ? ' checked' : '') + '> 뜻만 보고 치기 (어려움)</label>' +
       '<div class="hint">로마자(영문 상태)나 가나로 읽기를 쳐도 되고, IME로 한자까지 바꿔 쳐도 돼요. 맞으면 Enter 없이 바로 없어져요. 놓친 낱말은 끝나고 단어장에 넣을 수 있어요.</div></div>';
+    gkInline($('.g-pick'));
     $('#gSrc').value = o.src;
     $('#gSrc').onchange = function () { S.settings.gSrc = this.value; save(); };
     $('#gRead').onchange = function () { S.settings.gRead = this.checked; save(); };
@@ -2025,7 +2030,7 @@
     }
     function spawn() {
       var x = pool[g.pi++ % pool.length], el = document.createElement('div');
-      el.className = 'g-drop' + (o.mean ? ' mean' : ''); el.innerHTML = wordFace(x, o);
+      el.className = 'g-drop' + (o.mean ? ' mean' : ''); el.innerHTML = wordFace(x, o); gkInline(el);
       f.appendChild(el);
       var w = el.offsetWidth, used = g.items.map(function (it) { return it.x; }), px, tries = 0;
       do { px = 8 + Math.random() * Math.max(10, W - w - 16); } while (++tries < 8 && used.some(function (u) { return Math.abs(u - px) < 90; }));
@@ -2090,7 +2095,7 @@
       for (var i = 0; i < COLS * ROWS; i++) {
         var x; do { x = pool[g.pi++ % pool.length]; } while (used[hira(x.r || x.w)] && g.pi < 10000);
         used[hira(x.r || x.w)] = 1;
-        var el = document.createElement('div'); el.className = 'g-tile'; el.innerHTML = wordFace(x, o);
+        var el = document.createElement('div'); el.className = 'g-tile'; el.innerHTML = wordFace(x, o); gkInline(el);
         grid.appendChild(el);
         g.tiles.push({ d: x, el: el, i: i, open: false, pz: prize() });
       }

@@ -397,14 +397,19 @@ body { margin: 0; overflow: auto; background: #d9ddd2; background-image: radial-
 .tt.narrow .text-jp.gk, .tt.narrow .target.gk { --cw: 28px; }
 .tt.narrow .lt-lines .pair .src.gk { --cw: 24px; }
 
-/* ===== 놀이: 공책 위 ===== */
+/* ===== 놀이: 원고지 위 ===== */
+/* 낱말·제목 칸 띠: 글자 수만큼만 칸이 있다(위 여백 없음) */
+.gk.gki { --gap: 0px; display: inline-block; vertical-align: top; min-height: 0; width: auto; max-width: 100%; background-color: #fffef9; }
 .g-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 6px; }
-.g-card { display: grid; gap: 6px; justify-items: center; text-align: center; padding: 18px 16px; cursor: pointer; border-radius: 2px;
-  background: #fffdf6; border: 1.5px solid var(--grid); box-shadow: 4px 4px 0 rgba(140, 191, 150, .35); color: var(--ink); font: 14.5px/1.55 "Malgun Gothic", sans-serif; }
+.g-card { display: grid; gap: 8px; justify-items: center; text-align: center; padding: 18px 16px; cursor: pointer; border-radius: 0;
+  background: #fffdf6; border: 1.5px solid var(--grid); box-shadow: 4px 4px 0 rgba(140, 191, 150, .35); color: var(--ink); font: 14.5px/1.6 "Malgun Gothic", sans-serif; position: relative; }
 .g-card:hover, .g-card:focus-visible { background: #fffbe0; outline: 2px solid var(--accent); }
-.g-card b { font-size: 21px; letter-spacing: .1em; }
+.g-card b.gk { --cw: 34px; letter-spacing: 0; font-weight: 700; }
+.g-card b.gk .gc { font: 700 21px/34px "Malgun Gothic", sans-serif; }
 .g-card em { font-style: normal; font-weight: 700; color: var(--accent); }
-.g-ico { font-size: 44px; line-height: 1; }
+/* 아이콘: 빨간 도장 */
+.g-ico { width: 54px; height: 54px; display: grid; place-items: center; border: 3px solid var(--red); border-radius: 50%; color: var(--red);
+  font: 700 30px/1 var(--mincho); transform: rotate(-8deg); opacity: .88; box-shadow: inset 0 0 0 2px #fffdf6, inset 0 0 0 3px rgba(192, 57, 43, .5); }
 .g-opt { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; }
 .g-opt .hint { flex: 1 1 100%; }
 .g-hud { display: flex; gap: 18px; align-items: center; padding: 6px 12px; margin-bottom: 6px; }
@@ -414,30 +419,46 @@ body { margin: 0; overflow: auto; background: #d9ddd2; background-image: radial-
 .g-time .bar2 { display: inline-block; width: 140px; height: 12px; background: #fff; border: 1px solid #9fb8a2; }
 .g-time .bar2 > i { display: block; height: 100%; background: #4fa36a; }
 .g-time .bar2 > i.mid { background: #e0a030; } .g-time .bar2 > i.low { background: #d9534f; }
+/* 소나기 판: 연한 원고지 한 장 */
 .g-field { position: relative; height: 392px; overflow: hidden; border: 1.5px solid var(--grid); border-radius: 0; margin-bottom: 6px; cursor: text;
-  background-color: #fffef9; background-image: linear-gradient(rgba(120, 170, 130, .25) 1px, transparent 1px), linear-gradient(90deg, rgba(120, 170, 130, .25) 1px, transparent 1px); background-size: 24px 24px; }
-.g-drop { position: absolute; top: 0; padding: 3px 10px 4px; border-radius: 0; background: #fff8c4; border: 1px solid #d8c46a;
-  box-shadow: 2px 2px 0 rgba(120, 100, 30, .25); text-align: center; white-space: nowrap; color: var(--ink); will-change: transform; }
-.g-drop b { display: block; font: 600 20px/1.2 var(--mincho); }
-.g-drop small { display: block; font: 12px/1.2 var(--jp); color: #6b6234; }
-.g-drop.mean b { font: 700 17px/1.3 "Malgun Gothic", sans-serif; }
-.g-drop.g-pop { animation: gPop .25s ease-out forwards; border-color: #2e8b3d; }
-.g-drop.g-miss { border-color: var(--red); color: var(--red); opacity: .6; }
-@keyframes gPop { to { opacity: 0; transform: scale(1.5); } }
-.g-ground { position: absolute; left: 0; right: 0; bottom: 0; height: 26px; display: flex; }
-.g-ground i { flex: 1; background: #cfe3c8; border-right: 1px solid #9fb8a2; border-top: 2px solid #6aa476; }
-.g-ground i.sunk { background: #b9d8ef; border-top-color: #4c8ec0; }
+  --cw: 28px; --gap: 10px; background-color: #fffef9;
+  background-image:
+    linear-gradient(#fffef9 0 var(--gap), rgba(127, 181, 138, .28) var(--gap) calc(var(--gap) + 1px), transparent calc(var(--gap) + 1px) calc(100% - 1px), rgba(127, 181, 138, .28) calc(100% - 1px)),
+    linear-gradient(90deg, rgba(127, 181, 138, .28) 1px, transparent 1px);
+  background-size: 100% calc(var(--gap) + var(--cw)), var(--cw) calc(var(--gap) + var(--cw)); }
+/* 떨어지는 낱말: 오려 낸 원고지 띠 */
+.g-drop { position: absolute; top: 0; padding: 0; border: 0; background: none; text-align: center; white-space: nowrap; color: var(--ink); will-change: transform; }
+.g-drop b.gk { --cw: 30px; --gline: #5f9e6c; box-shadow: 2px 3px 0 rgba(60, 90, 60, .22); outline: 1.5px solid #5f9e6c; outline-offset: -1px; }
+.g-drop b.gk .gc { font-weight: 600; }
+.g-drop small { display: block; margin-top: 3px; font: 12px/1.2 var(--jp); color: #6b5a4a; background: rgba(255, 254, 249, .85); }
+.g-drop.mean b.gk .gc { font: 700 17px/30px "Malgun Gothic", sans-serif; }
+.g-drop.g-pop { animation: gPop .25s ease-out forwards; }
+.g-drop.g-pop b.gk .gc { color: var(--pen); }
+.g-drop.g-miss b.gk { outline-color: var(--red); --gline: var(--red); }
+.g-drop.g-miss b.gk .gc { color: var(--red); text-decoration: line-through; }
+.g-drop.g-miss { opacity: .6; }
+@keyframes gPop { to { opacity: 0; transform: scale(1.4) rotate(-6deg); } }
+/* 바닥: 원고지 칸 다섯. 놓치면 빨간 펜으로 X */
+.g-ground { position: absolute; left: 0; right: 0; bottom: 0; height: 30px; display: flex; background: #fffdf6; border-top: 2px solid #5f9e6c; }
+.g-ground i { flex: 1; border-right: 1px solid #8cbf96; position: relative; }
+.g-ground i:last-child { border-right: 0; }
+.g-ground i.sunk { background:
+  linear-gradient(to top right, transparent calc(50% - 1.5px), var(--red) calc(50% - 1.5px) calc(50% + 1.5px), transparent calc(50% + 1.5px)),
+  linear-gradient(to top left, transparent calc(50% - 1.5px), var(--red) calc(50% - 1.5px) calc(50% + 1.5px), transparent calc(50% + 1.5px)), #fdecea; }
 #gIn.g-no { animation: gShake .25s; background: #ffd9d2; }
 @keyframes gShake { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
-.g-field:has(.g-mine) { background-color: #f3efe2; }
+/* 보물 캐기: 연필로 칠한 칸을 지운다 */
+.g-field:has(.g-mine) { background-image: none; background-color: #fffef9; }
 .g-mine { display: grid; grid-template-columns: repeat(6, 1fr); grid-template-rows: repeat(4, 1fr); gap: 6px; padding: 8px; height: 100%; box-sizing: border-box; }
-.g-tile { display: grid; place-content: center; text-align: center; border-radius: 4px; color: #fff;
-  background: radial-gradient(circle at 30% 25%, #a9a093, #7d7466 60%, #5d564b); border: 1.5px solid #3e3a32; box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .25); }
-.g-tile b { font: 600 19px/1.2 var(--mincho); text-shadow: 0 1px 2px rgba(0, 0, 0, .7); }
-.g-tile small { display: block; font: 12px/1.2 var(--jp); color: #f6ead4; }
-.g-tile .gm { font: 700 15px/1.3 "Malgun Gothic", sans-serif; }
-.g-tile.open { background: #fffdf6; border-style: dashed; border-color: #9fb8a2; box-shadow: none; color: var(--ink); }
-.g-tile.open small { color: var(--muted); }
+.g-tile { display: grid; place-content: center; justify-items: center; gap: 4px; text-align: center; border-radius: 0; color: var(--ink); padding: 4px;
+  background-color: #cbcec7; border: 1px solid #7d8279;
+  background-image: repeating-linear-gradient(-55deg, rgba(60, 64, 58, .3) 0 1.2px, transparent 1.2px 4px), repeating-linear-gradient(35deg, rgba(60, 64, 58, .18) 0 1px, transparent 1px 6px); }
+.g-tile b.gk { --cw: 24px; --gline: #5f9e6c; outline: 1px solid #5f9e6c; outline-offset: -1px; }
+.g-tile b.gk .gc { font-weight: 600; }
+.g-tile small { display: block; font: 12px/1.2 var(--jp); color: #26302b; background: rgba(255, 254, 249, .85); padding: 0 4px; }
+.g-tile .gm.gk .gc, .g-tile b.gk.gm .gc { font: 700 14px/24px "Malgun Gothic", sans-serif; }
+.g-tile.open { background: #fffdf6; border: 1.5px dashed #9fb8a2; box-shadow: none; color: var(--ink); }
+.g-tile.open small { color: var(--muted); background: none; }
 .g-prize { font-size: 28px; line-height: 1.1; animation: gPop2 .3s ease-out; }
 @keyframes gPop2 { from { transform: scale(.3); } }
 @media (prefers-reduced-motion: reduce) { .g-drop.g-pop, .g-prize, #gIn.g-no { animation: none; } }
@@ -2718,6 +2739,10 @@ window.JP_LEVELS = {
       el.classList.add('gk'); gkWalk(el); gkFit(el);
     });
   }
+  // 놀이 낱말·제목: 칸 띠(폭은 글자 수만큼). 위치를 재기 전에 바로 칸으로 바꾼다.
+  function gkInline(root) {
+    Array.prototype.forEach.call(root.querySelectorAll('b'), function (b) { b.classList.add('gk', 'gki'); gkWalk(b); });
+  }
   if (window.MutationObserver) new MutationObserver(function () { genko(); }).observe(view, { childList: true, subtree: true });
   window.addEventListener('resize', function () { genko(); });
 
@@ -4283,8 +4308,8 @@ window.JP_LEVELS = {
     stopGame();
     var gs = gameState(), o = gameOpt();
     view.innerHTML = '<div class="g-pick">' +
-      '<button class="g-card" id="gRain"><span class="g-ico" aria-hidden="true">☔</span><b>단어 소나기</b><span>하늘에서 떨어지는 낱말을 땅에 닿기 전에 쳐서 없애요. 놓치면 땅이 하나씩 잠겨요.</span><em>최고 ' + gs.rain.best + '점</em></button>' +
-      '<button class="g-card" id="gMine"><span class="g-ico" aria-hidden="true">⛏️</span><b>보물 캐기</b><span>바위에 적힌 낱말을 쳐서 깨고 보석을 캐요. 시계는 시간을, 폭탄은 옆 바위까지 깨 줘요.</span><em>최고 ' + gs.mine.best + '점</em></button></div>' +
+      '<button class="g-card" id="gRain"><span class="g-ico" aria-hidden="true">雨</span><b>단어 소나기</b><span>원고지에서 떨어지는 낱말 띠를 바닥 칸에 닿기 전에 쳐서 없애요. 놓치면 바닥 칸이 하나씩 빨간 펜으로 지워져요.</span><em>최고 ' + gs.rain.best + '점</em></button>' +
+      '<button class="g-card" id="gMine"><span class="g-ico" aria-hidden="true">宝</span><b>보물 캐기</b><span>연필로 칠한 칸에 적힌 낱말을 쳐서 지우고 보석을 찾아요. 시계는 시간을, 폭탄은 옆 칸까지 지워 줘요.</span><em>최고 ' + gs.mine.best + '점</em></button></div>' +
       '<div class="card g-opt"><b>놀이 설정</b>' +
       '<label>낱말 <select id="gSrc">' +
         LV.order.filter(lvHas).map(function (lv) { return '<option value="' + lv + '">JLPT ' + lv + ' (' + LV[lv].words.length + ')</option>'; }).join('') +
@@ -4293,6 +4318,7 @@ window.JP_LEVELS = {
       '<label><input type="checkbox" id="gRead"' + (o.read ? ' checked' : '') + '> 읽기 보이기</label>' +
       '<label><input type="checkbox" id="gMean"' + (o.mean ? ' checked' : '') + '> 뜻만 보고 치기 (어려움)</label>' +
       '<div class="hint">로마자(영문 상태)나 가나로 읽기를 쳐도 되고, IME로 한자까지 바꿔 쳐도 돼요. 맞으면 Enter 없이 바로 없어져요. 놓친 낱말은 끝나고 단어장에 넣을 수 있어요.</div></div>';
+    gkInline($('.g-pick'));
     $('#gSrc').value = o.src;
     $('#gSrc').onchange = function () { S.settings.gSrc = this.value; save(); };
     $('#gRead').onchange = function () { S.settings.gRead = this.checked; save(); };
@@ -4356,7 +4382,7 @@ window.JP_LEVELS = {
     }
     function spawn() {
       var x = pool[g.pi++ % pool.length], el = document.createElement('div');
-      el.className = 'g-drop' + (o.mean ? ' mean' : ''); el.innerHTML = wordFace(x, o);
+      el.className = 'g-drop' + (o.mean ? ' mean' : ''); el.innerHTML = wordFace(x, o); gkInline(el);
       f.appendChild(el);
       var w = el.offsetWidth, used = g.items.map(function (it) { return it.x; }), px, tries = 0;
       do { px = 8 + Math.random() * Math.max(10, W - w - 16); } while (++tries < 8 && used.some(function (u) { return Math.abs(u - px) < 90; }));
@@ -4421,7 +4447,7 @@ window.JP_LEVELS = {
       for (var i = 0; i < COLS * ROWS; i++) {
         var x; do { x = pool[g.pi++ % pool.length]; } while (used[hira(x.r || x.w)] && g.pi < 10000);
         used[hira(x.r || x.w)] = 1;
-        var el = document.createElement('div'); el.className = 'g-tile'; el.innerHTML = wordFace(x, o);
+        var el = document.createElement('div'); el.className = 'g-tile'; el.innerHTML = wordFace(x, o); gkInline(el);
         grid.appendChild(el);
         g.tiles.push({ d: x, el: el, i: i, open: false, pz: prize() });
       }
