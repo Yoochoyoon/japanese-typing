@@ -1071,7 +1071,12 @@
       '<tr><td>장음 <span class="jp">ー</span></td><td><kbd>-</kbd> 키</td></tr></tbody></table></div>' +
       '<p class="hint">조합 중(밑줄이 있을 때)에는 앱이 끝내지 않아요. Enter로 확정해야 채점돼요.</p>' +
       '<p class="hint">타자 연습처럼 가나로만 연습하려면 연습 화면 위쪽의 <b>채점: 가나(타자 연습)</b>으로 바꾸세요. 이때는 일본어 IME 없이 영문 상태에서 로마자로 쳐도 돼요. 폰은 일본어 키보드(플릭)를 쓰면 돼요.</p>' +
-      '<div class="row" style="margin-top:12px"><button class="btn primary" data-go="practice">짧은 글 연습하러 가기</button><button class="btn" data-go="menu">처음 화면</button></div></div>';
+      '<div class="row" style="margin-top:12px"><button class="btn primary" data-go="practice">짧은 글 연습하러 가기</button><button class="btn" data-go="menu">처음 화면</button></div></div>' +
+      '<div class="card help" style="margin-top:12px"><h2>자료 출처</h2>' +
+      '<p>JLPT 급수 낱말: Contains data from <a href="https://github.com/evanclan/OpenJLPT" target="_blank" rel="noopener">OpenJLPT</a> ' +
+      '(<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>), which uses JMdict and KANJIDIC2 (EDRDG), Jonathan Waller\'s JLPT lists, and Tatoeba. 한국어 뜻은 이 앱에서 새로 붙였어요.</p>' +
+      '<p>JLPT 급수 문장·긴 글은 이 앱에서 새로 쓴 글이며 실제 시험 지문이 아니에요. 실제 시험 지문은 긴 글 연습의 <b>불러오기</b>로 직접 넣고 급수를 고르세요(이 브라우저에만 저장돼요).</p>' +
+      '<p>명작 긴 글: 青空文庫.</p></div>';
   }
 
   /* ---------- 단어 퀴즈 ---------- */
@@ -1524,7 +1529,12 @@
 
   /* ---------- 긴 글 연습: 문단을 줄로 나눠 한 줄씩 치고(한자 채점), 끝나면 번역 확인 ---------- */
   var L = null, LSEL = null;
-  function allLong() { return JP_DATA.LONG_TEXTS.concat(S.longTexts.map(function (t) { t.mine = true; return t; })); }
+  function allLong() {
+    var out = JP_DATA.LONG_TEXTS.map(function (t) { t.grp = '명작'; return t; });
+    LV.order.forEach(function (lv) { ((LV[lv] && LV[lv].longs) || []).forEach(function (t) { t.grp = lv; t.by = t.by || ('JLPT ' + lv + ' · ' + t.kind); out.push(t); }); });
+    return out.concat(S.longTexts.map(function (t) { t.mine = true; t.grp = t.level || '내 글'; return t; }));
+  }
+  var LONG_GRPS = ['명작', 'N3', 'N2', 'N1', '내 글'];
   function longById(id) { return allLong().filter(function (t) { return t.id === id; })[0]; }
   // 문장 끝(。」！？)에서 자르고, 짧은 조각은 붙여서 한 줄을 40자 안쪽으로 만든다
   // 후리가나 표기 "{漢字|かんじ}"를 [{t:'漢字', r:'かんじ'}, {t:'の'} ...] 토큰으로 나눈다
@@ -1645,11 +1655,15 @@
     var t = longById(LSEL), st = t && S.longStats[t.id], n = t ? longLines(t).length : 0;
     view.innerHTML =
       '<div class="lt-select"><div class="board"><div class="lab" style="margin-bottom:4px">긴 글 목록</div><ul class="lt-list" role="listbox" aria-label="긴 글 목록">' +
-      list.map(function (x) { return '<li><button role="option" data-lt="' + esc(x.id) + '"' + (x.id === LSEL ? ' class="on" aria-selected="true"' : '') + '>' + esc(x.title) + '<span class="by">' + esc(x.by || '') + '</span></button></li>'; }).join('') +
+      LONG_GRPS.map(function (g) {
+        var xs = list.filter(function (x) { return x.grp === g; }); if (!xs.length) return '';
+        return '<li class="lt-grp" role="presentation">' + esc(g === '명작' || g === '내 글' ? g : 'JLPT ' + g) + '</li>' +
+          xs.map(function (x) { return '<li><button role="option" data-lt="' + esc(x.id) + '"' + (x.id === LSEL ? ' class="on" aria-selected="true"' : '') + '>' + esc(x.title) + '<span class="by">' + esc(x.mine ? '내 글' : x.by || '') + '</span></button></li>'; }).join('');
+      }).join('') +
       '</ul></div><div class="lt-btns">' +
       '<button class="btn primary" id="ltGo">긴 글 연습</button>' +
       '<button class="btn" id="ltNew">불러오기 (붙여넣기)</button>' +
-      '<button class="btn" id="ltRen"' + (t && t.mine ? '' : ' disabled') + '>제목 변경</button>' +
+      '<button class="btn" id="ltRen"' + (t && t.mine ? '' : ' disabled') + '>제목·급수 변경</button>' +
       '<button class="btn" id="ltDel"' + (t && t.mine ? '' : ' disabled') + '>지우기</button>' +
       '<button class="btn" data-go="menu">취소</button></div></div>' +
       (t ? '<div class="card" style="margin-top:10px"><b lang="ja">' + esc(t.title) + '</b> · ' + esc(t.by || '') + (t.src ? ' · 출처 ' + esc(t.src) : '') + ' · ' + n + '줄' +
@@ -1668,11 +1682,12 @@
     var fb = $('#ltFuri'); if (fb) fb.onclick = function () { aiFuri(t, fb, $('#ltFuriMsg')); };
     $('#ltNew').onclick = function () {
       showPop('긴 글 불러오기', '<div class="pb" style="display:block"><label>제목<br><input id="ltT" style="width:100%"></label>' +
+        '<label style="display:block;margin-top:6px">급수 <select id="ltLv"><option value="">없음</option><option>N3</option><option>N2</option><option>N1</option></select></label>' +
         '<label style="display:block;margin-top:6px">본문 (일본어, 빈 줄로 문단 구분)<br><textarea id="ltB" lang="ja" rows="9" style="width:100%"></textarea></label><div class="hint" id="ltMsg"></div></div>',
         [{ t: '저장', f: function () {
           var title = $('#ltT').value.trim(), body = $('#ltB').value.replace(/\r/g, '').trim();
           if (!body) { $('#ltMsg').textContent = '본문을 붙여넣어 주세요.'; return false; }
-          var x = { id: 'u' + uid(), title: title || body.slice(0, 12), by: '내 글', paras: body.split(/\n\s*\n/).map(function (p) { return p.trim(); }).filter(Boolean) };
+          var x = { id: 'u' + uid(), title: title || body.slice(0, 12), by: '내 글', level: $('#ltLv').value, paras: body.split(/\n\s*\n/).map(function (p) { return p.trim(); }).filter(Boolean) };
           S.longTexts.push(x); save(); LSEL = x.id; renderLongSelect();
           if (aiAuto()) aiFuri(x, $('#ltFuri'), $('#ltFuriMsg'));
         } }, { t: '취소', f: function () {} }]);
@@ -1680,8 +1695,9 @@
     };
     if (t && t.mine) {
       $('#ltRen').onclick = function () {
-        showPop('제목 변경', '<div class="pb" style="display:block"><input id="ltT" style="width:100%" value="' + esc(t.title) + '"></div>',
-          [{ t: '확인', f: function () { var v = $('#ltT').value.trim(); if (v) { t.title = v; save(); } renderLongSelect(); } }, { t: '취소', f: function () {} }]);
+        showPop('제목·급수 변경', '<div class="pb" style="display:block"><input id="ltT" style="width:100%" value="' + esc(t.title) + '">' +
+          '<label style="display:block;margin-top:6px">급수 <select id="ltLv2">' + ['', 'N3', 'N2', 'N1'].map(function (v) { return '<option value="' + v + '"' + ((t.level || '') === v ? ' selected' : '') + '>' + (v || '없음') + '</option>'; }).join('') + '</select></label></div>',
+          [{ t: '확인', f: function () { var v = $('#ltT').value.trim(); if (v) t.title = v; t.level = $('#ltLv2').value; save(); renderLongSelect(); } }, { t: '취소', f: function () {} }]);
         $('#ltT').focus();
       };
       $('#ltDel').onclick = function () {

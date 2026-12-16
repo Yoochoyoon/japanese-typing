@@ -21,12 +21,21 @@
 | 놀이 | 단어 소나기(떨어지는 낱말 치기), 보물 캐기(바위 낱말을 쳐서 보석 캐기). |
 | 나만의 학습 | 쓰기(뜻 → 일본어), 오늘 복습(간격 반복 1·3·7·14·30일), 오답 복습, 약한 한자, 기록, 내 문장·단어장, 입력 방법 안내. |
 
+JLPT N3·N2·N1 기본 내용(급마다 낱말 500 · 문장 50 · 긴 글 5편)은 낱말·짧은 글·긴 글·놀이에서 급수를 골라 써요(만드는 중).
+실제 시험 지문은 넣지 않았어요. 긴 글 연습의 **불러오기**로 직접 붙여 넣고 급수를 고르면 그 브라우저에만 저장돼요.
+
 AI 기능(뜻 확인, 틀린 이유, 문장 자동 채우기, 후리가나·번역)은 Claude 아티팩트 안에서는 바로 동작하고, GitHub Pages 같은 다른 곳에서는 환경 설정에 자기 Anthropic API 키를 넣으면 동작해요(Claude Haiku 5.5, 요금은 키 주인 계정에 청구). 키는 그 브라우저에만 저장되고 백업 코드에 들어가지 않아요.
 소리(키보드 소리, 효과음, 8비트 배경음악)는 파일 없이 Web Audio로 즉석에서 만들어요.
 
+## 자료 출처
+
+- JLPT 급수 낱말(`app/levels.js`): Contains data from [OpenJLPT](https://github.com/evanclan/OpenJLPT) ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)), which uses JMdict and KANJIDIC2 (EDRDG), Jonathan Waller's JLPT lists, and Tatoeba. 한국어 뜻은 이 프로젝트에서 새로 붙였어요. `app/levels.js`는 CC BY-SA 4.0으로 배포해요.
+- JLPT 급수 문장·긴 글: 이 프로젝트에서 새로 쓴 글이에요(실제 시험 지문 아님).
+- 명작 긴 글: 青空文庫.
+
 ## 폴더
 
-- `app/` 앱 소스 (`index.html`, `style.css`, `hancom.css`, `kana.js`, `data.js`, `app.js`), 테스트 `app/test/kana.test.js`
+- `app/` 앱 소스 (`index.html`, `style.css`, `hancom.css`, `kana.js`, `data.js`, `levels.js`, `app.js`), 테스트 `app/test/kana.test.js`, `app/test/levels.test.js`
 - `review/` 설계 검토 기록과 한컴타자연습 2007 참고 메모
 
 ## 테스트

@@ -319,3 +319,6 @@ body { margin: 0; }
 
 #bgmBtn { font-size: 17px; font-weight: 700; }
 .tt-home.off { opacity: .45; text-decoration: line-through; }
+
+/* 긴 글 목록 묶음 머리글 */
+.lt-list .lt-grp{font-size:12px;color:#cfe8b0;padding:6px 4px 2px;list-style:none}
