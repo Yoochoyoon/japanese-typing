@@ -10,7 +10,7 @@
     messagingSenderId: "960140242400",
     appId: "1:960140242400:web:b189ec3affb43e77670f85"
   };
-  var AI_URL = 'https://YOUR_AI_FUNCTION_URL';
+  var AI_URL = 'https://ai-6eiknndfla-du.a.run.app';
   var DATA_KEY = 'jp-typing-v1';
   var SDK = [
     'https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js',
