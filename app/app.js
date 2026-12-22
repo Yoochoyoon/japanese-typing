@@ -1404,29 +1404,26 @@
     g.id = 'gate';
     g.style.cssText = 'position:absolute;inset:0;z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;background:' + getComputedStyle(tt).backgroundColor;
     var head = '<div class="menu-head"><div class="mh-sub">日本語 학습용</div><div class="mh-title">일본어 타자 연습</div></div>';
-    var body = loading
-      ? '<p class="hint">불러오는 중이에요…</p>'
-      : '<p class="hint" style="text-align:center;max-width:420px;margin:0">구글 계정으로 로그인하면 여러 기기에서 같은 기록을 보고, 설정 없이 AI를 쓸 수 있어요.</p>' +
+    var body = '<p class="hint" style="text-align:center;max-width:420px;margin:0">구글 계정으로 로그인하면 여러 기기에서 같은 기록을 보고, 설정 없이 AI를 쓸 수 있어요.</p>' +
         '<div style="display:flex;flex-direction:column;gap:10px;width:260px;margin-top:6px"><button class="btn primary" id="gIn">구글로 로그인</button><button class="btn" id="gGuest">게스트로 시작</button></div>' +
         '<p class="hint" id="gMsg" role="status" style="text-align:center;margin:0">게스트는 이 기기에만 기록이 남아요.</p>';
     g.innerHTML = head + body;
     tt.appendChild(g);
-    if (loading) return;
+    // 연결이 느리거나 막힌 기기(인앱 브라우저 등)에서도 버튼은 바로 보이고, 게스트는 항상 쓸 수 있다
     $('#gIn').onclick = function () {
       $('#gMsg').textContent = '로그인 창을 열었어요…';
-      Cloud.signIn().then(function () { hideGate(); toast('로그인했어요. 기록을 맞추는 중이에요.'); },
-        function (e) { $('#gMsg').textContent = (e && e.message) || '로그인하지 못했어요. 다시 눌러 주세요.'; });
+      var slow = setTimeout(function () { var m = $('#gMsg'); if (m) m.textContent = '연결이 느리거나 막혀 있어요. 게스트로 시작하거나 잠시 뒤 다시 눌러 주세요.'; }, 8000);
+      Cloud.signIn().then(function () { clearTimeout(slow); hideGate(); toast('로그인했어요. 기록을 맞추는 중이에요.'); },
+        function (e) { clearTimeout(slow); var m = $('#gMsg'); if (m) m.textContent = (e && e.message) || '로그인하지 못했어요. 게스트로 시작할 수 있어요.'; });
     };
     $('#gGuest').onclick = function () { try { localStorage.setItem(GUEST_LS, '1'); } catch (e) { } hideGate(); };
   }
   function startGate() {
     if (!gateNeeded()) return;
     try { if (localStorage.getItem(GUEST_LS) === '1') { Cloud.init(); return; } } catch (e) { }
-    showGate(true);
-    Cloud.whenReady().then(function () {
-      if (Cloud.signedIn()) { hideGate(); return; }
-      showGate(false);
-    });
+    showGate(false);
+    // 이미 로그인돼 있으면 확인이 끝난 뒤 바로 닫는다. 확인이 끝나지 않아도 버튼으로 진행할 수 있다.
+    Cloud.whenReady().then(function () { if (Cloud.signedIn()) hideGate(); });
   }
   function bindAccount() {
     var i = $('#acIn'), o = $('#acOut'), m = $('#acMsg');
