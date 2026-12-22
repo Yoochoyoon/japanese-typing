@@ -481,7 +481,7 @@
     { v: 'practice', ico: '文', t: '짧은 글 연습', s: '문장 치고 뜻 쓰기', d: '짧은 문장을 한자 포함 원문 기준으로 쳐요. 틀린 글자만 짚어 주고, 다 치면 뜻을 입력해요. 모르는 단어는 마우스를 올려 단어장에 저장해요. 틀리면 오답DB에 쌓여요.' },
     { v: 'long', ico: '書', t: '긴 글 연습', s: '문학 작품, 내 글', d: '일본 문학 작품(저작권 만료)이나 직접 붙여 넣은 글을 문단별로 쳐요. 실시간으로 타수와 정확도를 보여주고, 다 치면 번역을 적어 보거나 AI 번역·해설을 볼 수 있어요.' },
     { v: 'game', ico: '遊', t: '놀이', s: '소나기, 보물 캐기', d: '단어 소나기(떨어지는 낱말 치기)와 보물 캐기(바위 낱말을 쳐서 보석 캐기). JLPT 급수 낱말(기본)이나 기초 낱말, 내 단어장 낱말로 놀아요. 놓친 낱말은 단어장에 넣을 수 있어요.' },
-    { v: 'settings', ico: '設', t: '환경 설정', s: '목표, 소리, 계정', d: '계정, 채점 기준, 목표 타수·정확도, 하루 목표, 1회 연습 개수, 소리, AI, 기록 백업을 설정해요.' },
+    { v: 'settings', ico: '設', t: '환경 설정', s: '목표, 소리, 계정', d: '계정, 채점 기준, 목표 타수·정확도, 하루 목표, 1회 연습 개수, 소리, AI를 설정해요.' },
     { v: 'end', ico: '終', t: '끝', s: '', d: '오늘 연습을 마쳐요.' }
   ];
   var EXTRA = [
@@ -543,7 +543,7 @@
   function renderEnd() {
     var n = todayCount();
     view.innerHTML = '<div class="bye"><div class="big">수고하셨어요</div><p class="board" style="display:inline-block;margin-top:16px">오늘 ' + n + '문장 연습 · 목표 ' + S.settings.goal + '문장' +
-      (dueCount() ? ' · 복습 남음 ' + dueCount() : '') + '</p><p class="hint">기록은 이 브라우저에 저장됐어요. 창을 닫아도 돼요.</p>' +
+      (dueCount() ? ' · 복습 남음 ' + dueCount() : '') + '</p><p class="hint">' + savedWhere() + (GUEST ? '' : ' 창을 닫아도 돼요.') + '</p>' +
       '<button class="btn primary" data-go="menu">처음 화면으로</button></div>';
   }
 
@@ -1188,7 +1188,7 @@
       '<div class="card help" style="margin-top:12px"><h2>자료 출처</h2>' +
       '<p>JLPT 급수 낱말: Contains data from <a href="https://github.com/evanclan/OpenJLPT" target="_blank" rel="noopener">OpenJLPT</a> ' +
       '(<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>), which uses JMdict and KANJIDIC2 (EDRDG), Jonathan Waller\'s JLPT lists, and Tatoeba. 한국어 뜻은 이 앱에서 새로 붙였어요.</p>' +
-      '<p>JLPT 급수 문장·긴 글은 이 앱에서 새로 쓴 글이며 실제 시험 지문이 아니에요. 실제 시험 지문은 긴 글 연습의 <b>불러오기</b>로 직접 넣고 급수를 고르세요(이 브라우저에만 저장돼요).</p>' +
+      '<p>JLPT 급수 문장·긴 글은 이 앱에서 새로 쓴 글이며 실제 시험 지문이 아니에요. 실제 시험 지문은 긴 글 연습의 <b>불러오기</b>로 직접 넣고 급수를 고르세요(내 기록에만 저장되고 다른 사람에게는 보이지 않아요).</p>' +
       '<p>명작 긴 글: 青空文庫.</p></div>';
   }
 
@@ -1376,6 +1376,10 @@
     return h + '</div>';
   }
 
+  function savedWhere() {
+    if (GUEST) return '체험 중이라 기록이 저장되지 않아요.';
+    return gateNeeded() && Cloud.signedIn() ? '기록은 로그인한 계정에 저장돼요.' : '기록은 이 브라우저에 저장돼요.';
+  }
   function gateNeeded() { return !!(window.Cloud && Cloud.configured() && !hasSample()); }
   function accountCardHtml() {
     if (!gateNeeded()) return '';
@@ -1467,51 +1471,6 @@
       '<label class="row"><input type="checkbox" id="aiAuto"' + (S.settings.ai !== false ? ' checked' : '') + '> 자동으로 쓰기</label>' +
       '<p class="hint">켜 두면 뜻이 맞는지, 글자가 왜 틀렸는지 알아서 알려 주고 새 문장의 읽기·뜻·단어 풀이를 채워요. 끄면 버튼을 눌러서 써요. AI라 틀릴 수 있어요.</p></div>';
   }
-  /* ---------- 백업 / 불러오기 (텍스트 복사 방식) ---------- */
-  var BK = 'JPTYPING1:';
-  function backupCardHtml() {
-    return '<div class="card" style="margin-top:16px"><h2>백업과 불러오기</h2>' +
-      '<p class="muted">기록은 이 브라우저에만 저장돼요. 백업 코드를 복사해 두었다가 다른 기기(폰 ↔ PC)에서 붙여 넣으면 옮길 수 있어요. 브라우저 데이터를 지우기 전에도 해 두세요.</p>' +
-      '<div class="row"><button class="btn" id="bkCopy">백업 코드 복사</button></div>' +
-      '<textarea id="bkBox" rows="4" spellcheck="false" placeholder="여기에 백업 코드를 붙여 넣으세요" style="margin-top:10px"></textarea>' +
-      '<div class="row" style="margin-top:8px"><button class="btn primary" id="bkMerge">합치기</button><button class="btn" id="bkReplace">덮어쓰기</button></div>' +
-      '<p class="hint"><b>합치기</b>: 이 기기의 기록은 그대로 두고, 붙여 넣은 쪽에만 있는 문장·단어·기록을 더해요. <b>덮어쓰기</b>: 이 기기의 모든 기록을 붙여 넣은 쪽으로 바꿔요(두 번 눌러야 실행돼요).</p>' +
-      '<div class="hint" id="bkMsg" role="status"></div></div>';
-  }
-  function parseBackup(txt) {
-    txt = (txt || '').trim(); if (txt.indexOf(BK) === 0) txt = txt.slice(BK.length);
-    var d; try { d = JSON.parse(txt); } catch (e) { return null; }
-    return d && Array.isArray(d.sentences) && Array.isArray(d.history) ? d : null;
-  }
-  function mergeInto(d) {
-    var was = { s: S.sentences.length, v: S.vocab.length, h: S.history.length };
-    S = fill(Merge.merge(d, S, null));   // 겹치면 이 기기의 설정과 순서를 따른다
-    return { s: S.sentences.length - was.s, v: S.vocab.length - was.v, h: S.history.length - was.h };
-  }
-  function bindBackup() {
-    var box = $('#bkBox'), msg = $('#bkMsg'), rep = $('#bkReplace');
-    function say(t, bad) { msg.textContent = t; msg.style.color = bad ? 'var(--bad, #d33)' : ''; }
-    $('#bkCopy').onclick = function () {
-      var code = BK + JSON.stringify(S);
-      function fallback() { box.value = code; box.focus(); box.select(); say('복사 권한이 없어 아래 칸에 코드를 넣었어요. 전체 선택해서 복사하세요 (Ctrl+C).'); }
-      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code).then(function () { say('복사했어요. 다른 기기에서 붙여 넣으세요. (' + Math.round(code.length / 1024) + 'KB)'); }, fallback);
-      else fallback();
-    };
-    $('#bkMerge').onclick = function () {
-      var d = parseBackup(box.value); if (!d) return say('백업 코드가 아니에요. 복사한 코드를 그대로 붙여 넣었는지 확인하세요.', true);
-      var n = mergeInto(d); save(); renderSettings();
-      $('#bkMsg').textContent = '합쳤어요. 문장 ' + n.s + '개, 단어 ' + n.v + '개, 연습 기록 ' + n.h + '건을 더했어요.';
-    };
-    rep.onclick = function () {
-      var d = parseBackup(box.value); if (!d) return say('백업 코드가 아니에요. 복사한 코드를 그대로 붙여 넣었는지 확인하세요.', true);
-      if (!rep.dataset.armed) { rep.dataset.armed = '1'; rep.textContent = '정말 덮어쓰기 (되돌릴 수 없어요)'; return; }
-      S.sentences = d.sentences; S.history = d.history; S.wrong = d.wrong || {}; S.vocab = d.vocab || []; S.chars = d.chars || {}; S.srs = d.srs || {};
-      S.longTexts = d.longTexts || []; S.longStats = d.longStats || {}; S.kana = d.kana || { stage: 0, open: 0, best: {} }; S.games = d.games || S.games;
-      S.settings = d.settings || S.settings; S.settings.grade = S.settings.grade || 'kanji';
-      save(); go('settings'); $('#bkMsg').textContent = '불러왔어요. 문장 ' + S.sentences.length + '개, 연습 기록 ' + S.history.length + '건.';
-    };
-  }
-
   /* ---------- 통계 ---------- */
   function renderStats() {
     // 이전 버전의 오류로 시간이 비정상적으로 짧게 기록된 연습(분당 1500타 초과)은 통계에서 뺀다.
@@ -1550,7 +1509,7 @@
       '<div class="grid"><div class="card"><h2>일별 타수</h2>' + chart(cs, Math.max.apply(null, cs), 0, '') + '</div>' +
       '<div class="card"><h2>일별 정확도 (%)</h2>' + chart(as, 100, 0, '') + '</div></div>' +
       kanaRecordHtml() +
-      '<p class="hint" style="margin-top:16px">연습 기록은 이 브라우저에만 저장돼요. 기록이 없는 날은 막대가 0으로 보여요. 백업은 환경 설정에서 해요.</p>';
+      '<p class="hint" style="margin-top:16px">' + savedWhere() + ' 기록이 없는 날은 막대가 0으로 보여요.</p>';
     var wr = $('#weakRead'), ww = $('#weakWrite');
     if (wr) wr.onclick = function () { startWeak('practice'); };
     if (ww) ww.onclick = function () { startWeak('write'); };
@@ -2306,7 +2265,7 @@
       '<label class="row"><input type="checkbox" id="sKey"' + (st.keySound !== false ? ' checked' : '') + '> 칠 때 키보드 소리</label>' +
       '<label class="row pc"><input type="checkbox" id="sHover"' + (st.hoverSound !== false ? ' checked' : '') + '> 마우스를 올릴 때 소리</label>' +
       '<p class="hint">소리와 음악은 처음 화면 위쪽의 🔊 · ♪ 버튼으로 켜고 꺼요.</p></div></div>' +
-      aiCardHtml() + backupCardHtml() + '</div></div>';
+      aiCardHtml() + '</div></div>';
     function clampSet(id, key, min, max, def) {
       $('#' + id).onchange = function () { var v = Math.max(min, Math.min(max, parseInt(this.value, 10) || def)); this.value = v; S.settings[key] = v; save(); };
     }
@@ -2318,7 +2277,7 @@
     $('#sVol').onchange = function () { S.settings.vol = +this.value; save(); sfx('ok'); };
     $('#sBgmVol').oninput = function () { S.settings.bgmVol = +this.value; bgmSetVol(); };
     $('#sBgmVol').onchange = function () { S.settings.bgmVol = +this.value; save(); };
-    bindBackup(); bindAccount();
+    bindAccount();
     var ai = $('#aiAuto'); if (ai) ai.onchange = function () { S.settings.ai = this.checked; save(); };
   }
 
