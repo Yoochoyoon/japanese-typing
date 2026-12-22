@@ -2413,7 +2413,14 @@ window.JP_LEVELS = {
       var local = localObj(), lt = (local && local.updatedAt) || 0;
       if (!snap.exists) return push();
       var rt = snap.data().updatedAt || 0;
-      if (rt > lt) { localStorage.setItem(DATA_KEY, snap.data().json); location.reload(); }
+      var remoteRaw = snap.data().json;
+      // 내용이 같으면 아무것도 하지 않는다. 다시 불러오기는 탭당 한 번만 해서 반복되지 않게 한다.
+      if (rt > lt && remoteRaw !== localRaw()) {
+        var done = false; try { done = sessionStorage.getItem('jp-pulled') === '1'; } catch (e) { }
+        if (done) return;
+        try { sessionStorage.setItem('jp-pulled', '1'); } catch (e) { }
+        localStorage.setItem(DATA_KEY, remoteRaw); location.reload();
+      }
       else if (lt > rt) return push();
     }).catch(function () { /* 오프라인이면 다음 기회에 다시 맞춘다 */ });
   }
