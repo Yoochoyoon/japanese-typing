@@ -1,12 +1,14 @@
 /* 구글 로그인 + 기기 간 데이터 동기화 + 서버 중계 AI.
-   CFG와 AI_URL은 Firebase 콘솔에서 받은 값을 넣는다(키가 아니라 공개돼도 되는 설정 값).
-   값이 아직 YOUR_ 로 남아 있으면 이 기능은 꺼진 상태로 두고, 앱의 다른 기능은 그대로 동작한다. */
+   CFG는 Firebase 웹 앱 설정 값(공개돼도 되는 식별자)이다. AI_URL은 함수 배포 후 채운다.
+   AI_URL이 아직 YOUR_ 이면 로그인만 되고 AI 중계는 '서버 주소 미설정' 안내를 띄운다. */
 (function (root) {
   var CFG = {
-    apiKey: 'YOUR_API_KEY',
-    authDomain: 'YOUR_PROJECT_ID.firebaseapp.com',
-    projectId: 'YOUR_PROJECT_ID',
-    appId: 'YOUR_APP_ID'
+    apiKey: "AIzaSyBrPv_9bgyZwAiIPdffV0irdU_oQvp8qeM",
+    authDomain: "japanese-typing-practice.firebaseapp.com",
+    projectId: "japanese-typing-practice",
+    storageBucket: "japanese-typing-practice.firebasestorage.app",
+    messagingSenderId: "960140242400",
+    appId: "1:960140242400:web:b189ec3affb43e77670f85"
   };
   var AI_URL = 'https://YOUR_AI_FUNCTION_URL';
   var DATA_KEY = 'jp-typing-v1';
@@ -17,7 +19,7 @@
   ];
   var ready = null, auth = null, db = null, me = null, timer = null, listeners = [];
 
-  function configured() { return CFG.apiKey.indexOf('YOUR_') !== 0 && AI_URL.indexOf('YOUR_') < 0; }
+  function configured() { return CFG.apiKey.indexOf('YOUR_') !== 0; }
   function loadScript(src) {
     return new Promise(function (ok, bad) {
       var s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = function () { bad(new Error(src)); };
@@ -77,6 +79,7 @@
   // 서버 중계 AI. 학교 API → Gemini 순서는 서버가 정한다.
   function ai(prompt, json) {
     if (!me) return Promise.reject({ message: '구글 로그인이 필요해요.' });
+    if (AI_URL.indexOf('YOUR_') === 0) return Promise.reject({ message: 'AI 서버 주소가 아직 설정되지 않았어요.' });
     return me.getIdToken().then(function (t) {
       return fetch(AI_URL, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + t },
         body: JSON.stringify({ prompt: prompt, json: !!json }) });
