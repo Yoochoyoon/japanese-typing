@@ -1632,7 +1632,7 @@
     function chs(str) {
       if (!mk) return esc(str);
       return Array.from(str).map(function (c) {
-        if (!Kana.targetChars(c).length) return esc(c);      // 문장부호는 채점하지 않는다
+        if (!Kana.targetChars(c).length) return esc(c);      // 공백·말줄임표는 채점하지 않는다
         var k = j++, pre = mk.ins[k] ? '<span class="lk-ins" title="덧붙여 친 글자">' + esc(mk.ins[k]) + '</span>' : '';
         return pre + '<span class="' + (mk.cls[k] || '') + '">' + esc(c) + '</span>';
       }).join('');
@@ -1784,7 +1784,7 @@
       '<div class="face" id="face"></div></div>' +
       '<div class="lines lt-lines" id="ltLines" lang="ja"></div>' +
       '<div class="pctl"><button class="btn sm" id="ltPrev">이전 줄 (PgUp)</button><button class="btn sm" id="ltSkip">건너뛰기 (PgDn)</button><button class="btn sm" id="ltStop">그만 치기</button><button class="btn sm" data-go="help">입력 방법</button>' +
-      '<div class="hint">IME로 한자까지 변환해서 치고 Enter를 누르면 다음 줄로 가요. 문장부호는 안 쳐도 돼요.</div></div>';
+      '<div class="hint">IME로 한자까지 변환해서 치고 Enter를 누르면 다음 줄로 가요. 、。「」 같은 문장부호도 쳐야 해요(로마자로는 , . [ ]).</div></div>';
     $('#ltFuriChk').onchange = function () { S.settings.furigana = this.checked; save(); longRender(); };
     bindLongWords($('#ltLines'), t, lines, function () { var i = $('#ltIn'); if (i) { longRender(); } });
     $('#ltPrev').onclick = function () { longMove(-1); };

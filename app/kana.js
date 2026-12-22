@@ -46,12 +46,16 @@
   }
 
   // -> { kana: 확정된 가나, pending: 아직 확정되지 않은 로마자 }
+  // 문장부호: 반각·전각을 일본어 IME가 내는 글자로 맞춘다. 원문과 입력 모두 이 글자로 비교한다.
+  var PUNCT = { ',': '、', '，': '、', '.': '。', '．': '。', '｡': '。', '､': '、', '[': '「', ']': '」', '［': '「', '］': '」', '｢': '「', '｣': '」',
+    '!': '！', '?': '？', '(': '（', ')': '）', '~': '〜', '～': '〜', '/': '・', '･': '・', ':': '：', ';': '；' };
+  function punct(ch) { return PUNCT[ch] || ch; }
   function convert(raw) {
     var s = String(raw).toLowerCase(), out = '', p = 0, ch, len, key, matched, rest, nxt;
     while (p < s.length) {
       ch = s[p];
       if (ch === ' ') { p++; continue; }
-      if (!/[a-z\-']/.test(ch)) { out += ch; p++; continue; }       // 가나를 직접 친 경우 등은 그대로
+      if (!/[a-z\-']/.test(ch)) { out += punct(ch); p++; continue; } // 가나를 직접 친 경우 등은 그대로, 문장부호는 、。「」 등으로
       if (ch === '-') { out += 'ー'; p++; continue; }
       if (ch === "'") { p++; continue; }
       if (ch === 'n') {
@@ -83,11 +87,12 @@
     return String(str).replace(/[ァ-ヶ]/g, function (m) { return String.fromCharCode(m.charCodeAt(0) - 0x60); });
   }
 
-  // 입력 대상 글자: 공백과 문장부호는 뺀다
+  // 입력 대상 글자: 공백만 뺀다. 문장부호(、。「」 등)도 쳐야 한다.
+  // 자판으로 바로 칠 수 없는 말줄임표·둥근 따옴표만 뺀다.
   function targetChars(reading) {
-    return Array.from(String(reading).replace(/[\s、。，．,.!?！？「」『』（）()・~〜…"'“”‘’:：;；]/g, ''));
+    return Array.from(String(reading).replace(/[\s…‥"'“”‘’]/g, '')).map(punct);
   }
 
-  var api = { convert: convert, kataToHira: kataToHira, targetChars: targetChars };
+  var api = { punct: punct, convert: convert, kataToHira: kataToHira, targetChars: targetChars };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Kana = api;
 })(typeof window !== 'undefined' ? window : this);

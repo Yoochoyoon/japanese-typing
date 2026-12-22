@@ -31,9 +31,17 @@ const cases = [
   ['fuji', 'ふじ'],
   ['ka na', 'かな'],
   ['かなka', 'かなか'],
+  ['tadashi,', 'ただし、'],
+  ['desu.', 'です。'],
+  ['kann,', 'かん、'],
+  ['[hai]', '「はい」'],
+  ['nani?', 'なに？'],
+  ['ただし、', 'ただし、'],
 ];
 for (const [raw, want] of cases) assert.strictEqual(k(raw), want, `${raw}: got ${k(raw)} want ${want}`);
 
 assert.strictEqual(K.kataToHira('コーヒー'), 'こーひー');
-assert.deepStrictEqual(K.targetChars('わたしは、がくせいです。'), Array.from('わたしはがくせいです'));
+assert.deepStrictEqual(K.targetChars('わたしは、がくせいです。'), Array.from('わたしは、がくせいです。'));
+assert.deepStrictEqual(K.targetChars('「はい」 そう…'), Array.from('「はい」そう'));
+assert.deepStrictEqual(K.targetChars('え?,'), Array.from('え？、'));
 console.log('kana.test.js: ' + cases.length + ' cases ok');
