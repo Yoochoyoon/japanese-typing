@@ -1400,19 +1400,15 @@
   function hideGate() { var g = document.getElementById('gate'); if (g) g.remove(); }
   function showGate(loading) {
     hideGate();
-    var g = document.createElement('div');
-    g.id = 'gate';
-    g.setAttribute('role', 'dialog');
-    g.setAttribute('aria-modal', 'true');
-    g.style.cssText = 'position:fixed;inset:0;z-index:9000;background:rgba(246,243,234,.97);display:flex;align-items:center;justify-content:center;padding:20px';
+    var d = document.createElement('div');
+    d.className = 'pop-back'; d.id = 'gate';
     var body = loading
       ? '<p class="hint">불러오는 중이에요…</p>'
-      : '<p style="margin:0 0 6px;font-size:14px;color:#3a5a46">구글 계정으로 로그인하면 여러 기기에서 같은 기록을 보고, 설정 없이 AI를 쓸 수 있어요.</p>' +
-        '<div class="row" style="justify-content:center;margin-top:14px"><button class="btn primary" id="gIn">구글로 로그인</button>' +
-        '<button class="btn" id="gGuest">게스트로 시작</button></div>' +
-        '<p class="hint" id="gMsg" role="status" style="text-align:center;margin-top:10px">게스트는 이 기기에만 기록이 남아요.</p>';
-    g.innerHTML = '<div class="card" style="max-width:420px;width:100%;text-align:center"><h2 style="margin-top:0">일본어 타자 연습</h2>' + body + '</div>';
-    document.body.appendChild(g);
+      : '<p>구글 계정으로 로그인하면 여러 기기에서 같은 기록을 보고, 설정 없이 AI를 쓸 수 있어요.</p>' +
+        '<p class="hint" id="gMsg" role="status">게스트는 이 기기에만 기록이 남아요.</p>' +
+        '<div class="row"><button class="btn primary" id="gIn">구글로 로그인</button><button class="btn" id="gGuest">게스트로 시작</button></div>';
+    d.innerHTML = '<div class="pop" role="dialog" aria-modal="true" aria-label="일본어 타자 연습"><div class="ph">일본어 타자 연습</div>' + body + '</div>';
+    $('#tt').appendChild(d);
     if (loading) return;
     $('#gIn').onclick = function () {
       $('#gMsg').textContent = '로그인 창을 열었어요…';
