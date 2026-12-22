@@ -427,14 +427,24 @@
     wrap.style.marginTop = Math.max(0, Math.floor((vh - 600 * SCALE) / 2)) + 'px';
   }
   window.addEventListener('resize', fit);
-  // 폰 자판이 올라와 입력 칸이 가려지면 자판 바로 위까지 올린다
+  // 폰 자판: 올라와 있는 동안 .kbd를 붙여 위쪽 줄을 접고, 입력 칸(뜻 입력은 확인 버튼까지)이 자판에 가리지 않게 한다.
+  var fullH = 0, fullW = 0;
+  function onKeyboard() {
+    var vv = window.visualViewport, tt = $('#tt'); if (!vv) return;
+    if (window.innerWidth !== fullW) { fullW = window.innerWidth; fullH = 0; }
+    fullH = Math.max(fullH, vv.height);
+    tt.classList.toggle('kbd', NARROW && vv.height < fullH * .75 && typingField(document.activeElement));
+    tt.style.setProperty('--kb', Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) + 'px');   // 자판이 화면을 덮는 브라우저(아이폰)에서 덮인 높이
+    keepInputVisible();
+  }
   function keepInputVisible() {
     var t = document.activeElement, vv = window.visualViewport;
-    if (!NARROW || !vv || !typingField(t)) return;
-    var hidden = t.getBoundingClientRect().bottom + 12 - (vv.offsetTop + vv.height);
+    if (!NARROW || !vv || !(typingField(t) || (t && t.id === 'nextBtn'))) return;
+    var fb = $('#fb'), low = t.id === 'mIn' && (fb && fb.firstChild ? fb : $('#mOk')) || t;
+    var hidden = low.getBoundingClientRect().bottom + 12 - (vv.offsetTop + vv.height);
     if (hidden > 0) window.scrollBy(0, hidden);
   }
-  if (window.visualViewport) visualViewport.addEventListener('resize', keepInputVisible);
+  if (window.visualViewport) { visualViewport.addEventListener('resize', onKeyboard); onKeyboard(); }
 
   /* ---------- 원고지 칸: 연습 글자를 한 칸에 한 글자씩 ---------- */
   // 원문·채점 줄·긴 글 줄의 글자를 <span class="gc">로 나누고, 후리가나(ruby)는 칸 위 여백에 올린다.
@@ -771,7 +781,7 @@
         LV.order.map(function (lv) { var n = levelSentences(lv).length; return '<option value="@' + lv + '"' + ('@' + lv === P.tag ? ' selected' : '') + (n ? '' : ' disabled') + '>JLPT ' + lv + ' 기본 문장 (' + n + ')</option>'; }).join('') + '</select>';
     var nxt = P.queue[P.i], best = todayBest();
     view.innerHTML =
-      '<div class="ptop"><div class="wp"><div class="lab2">현재 연습</div>' + left +
+      '<div class="prac"><div class="ptop"><div class="wp"><div class="lab2">현재 연습</div>' + left +
       (write ? '<span>뜻 → 일본어 (한자 기준)</span>' :
         '<select id="gradeSel" aria-label="채점 기준"><option value="kanji"' + (S.settings.grade === 'kanji' ? ' selected' : '') + '>한자까지 채점</option><option value="kana"' + (S.settings.grade === 'kana' ? ' selected' : '') + '>가나로 채점</option></select>' +
         '<label><input type="checkbox" id="furi"' + (S.settings.furigana ? ' checked' : '') + '> 후리가나 보이기</label>') + '</div>' +
@@ -786,18 +796,19 @@
       '<div class="text-jp" id="textJp" lang="ja"></div>' +
       '<div class="echo" id="readLine" lang="ja"></div>' +
       '<div class="target" id="target" lang="ja"></div>' +
-      '<div class="band"><input type="text" id="typeIn" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="입력" placeholder="' +
-      (write ? '뜻에 맞는 일본어를 한자까지 변환해서 입력 · Enter로 확정' : S.settings.grade === 'kanji' ? '일본어 IME로 한자까지 변환해서 입력 · Enter로 확정' : '로마자(watashi) 또는 가나(わたし)로 입력 · Enter로 마침') + '"></div>' +
+      '<div class="band"><input type="text" id="typeIn" autocomplete="off" autocapitalize="off" spellcheck="false" autocorrect="off" enterkeyhint="done" aria-label="입력" placeholder="' +
+      (NARROW ? (write ? '일본어로 입력' : S.settings.grade === 'kanji' ? '한자까지 바꿔서 입력' : '로마자나 가나로 입력') : write ? '뜻에 맞는 일본어를 한자까지 변환해서 입력 · Enter로 확정' : S.settings.grade === 'kanji' ? '일본어 IME로 한자까지 변환해서 입력 · Enter로 확정' : '로마자(watashi) 또는 가나(わたし)로 입력 · Enter로 마침') + '"></div>' +
       '<div class="echo" id="echo" lang="ja"></div>' +
       '<div class="faint" id="nextLine">' + (nxt && !write ? '다음: ' + esc(nxt.text) : '&nbsp;') + '</div></div>' +
-      '<div class="pctl"><button class="btn sm" id="typeDone">입력 완료 (Enter)</button>' +
+      '<div class="pctl"><button class="btn sm" id="typeDone">입력 완료<span class="pc"> (Enter)</span></button>' +
       (write || word ? '<button class="btn sm" id="hintRead">읽기 힌트</button>' : '') +
       (write ? '<button class="btn sm" id="hintFirst">첫 글자 힌트</button><button class="btn sm" id="giveUpW">모르겠어요</button>' : '') +
-      '<button class="btn sm" data-go="help">입력 방법</button>' +
-      '<div class="hint">' + (write ? '일본어 IME(あ)로 읽기를 치고 Space로 한자로 바꾼 뒤 Enter로 확정하세요. 틀린 글자만 표시돼요.'
+      '<button class="btn sm pc" data-go="help">입력 방법</button>' +
+      '<div class="hint pc">' + (write ? '일본어 IME(あ)로 읽기를 치고 Space로 한자로 바꾼 뒤 Enter로 확정하세요. 틀린 글자만 표시돼요.'
         : S.settings.grade === 'kanji' ? '한자 포함 원문과 같아야 정답이에요. 읽기를 치고 Space로 한자로 바꾼 뒤 Enter로 확정하세요. 모르는 단어는 원문에 마우스를 올려(폰은 눌러) 단어장에 저장해요.'
           : '영문 상태에서는 로마자가 가나로 바뀌어요(ん은 nn). 일본어 키보드로 가나를 직접 쳐도 돼요.') + '</div></div>' +
-      '<div class="stage" id="stage"></div>';
+      '<div class="stage" id="stage"></div></div>';
+    if (NARROW) window.scrollTo(0, 0);
     updateGoal(); updateTarget(); bindWordEvents();
     if (write) { $('#textJp').classList.add('plain'); $('#textJp').innerHTML = '<span style="font-size:13px;color:var(--muted)">이 뜻을 일본어로 쓰세요 ▸ </span>' + esc(c.meanings[0]); }
     else renderText();
@@ -825,7 +836,7 @@
     }
     var ts = $('#tagSel'); if (ts) ts.onchange = function () { P.tag = this.value; S.settings.level = P.tag; save(); buildQueue(); nextSentence(); };
     var wg = $('#wgSel'); if (wg) wg.onchange = function () { P.wgroup = this.value; S.settings.wgroup = P.wgroup; save(); startWordSession(); };
-    updateBoard();
+    updateBoard(); requestAnimationFrame(keepInputVisible);
   }
   /* ---------- 칠판 정보창 · 캐릭터 ---------- */
   function tcpm() { return S.settings.tcpm || 150; }
@@ -935,7 +946,8 @@
       html += '<span class="' + cls + '">' + esc(ch) + '</span>';
     }
     $('#target').innerHTML = html;
-    $('#echo').textContent = t.shown + (t.pend ? '‹' + t.pend + '›' : '');
+    var ec = t.shown + (t.pend ? '‹' + t.pend + '›' : '');
+    $('#echo').textContent = NARROW && ec === P.raw ? '' : ec;   // 폰에서는 입력 칸과 같은 글자를 한 번 더 보여주지 않는다
     updateBoard();
   }
   function onType(composing) {
@@ -977,10 +989,10 @@
       (perfect ? '<div class="msg ok">정답!</div>' : '<div class="msg bad">' + (unknown ? '정답을 공개했어요.' : '아쉬워요. 틀린 글자는 빨간색으로 표시돼요.') + ' 오답DB에 기록했어요.</div>') +
       (unknown ? '' : '<div class="msg">타수 <b>' + cpm + '</b> · 정확도 <b>' + acc + '%</b></div>') +
       '<div class="msg">정답: <b class="jp">' + esc(c.text) + '</b> (' + esc(c.reading) + ')<br>뜻: ' + esc(c.meanings.join(' / ')) + '</div>' +
-      '<div class="hint">위의 원문 단어에 마우스를 올리면(폰은 누르면) 뜻을 보고 단어장에 저장할 수 있어요.</div>' + (perfect ? '' : aiExplainHtml()) +
-      '<div class="row"><button class="btn primary" id="nextBtn">다음 문장 (Enter)</button></div>';
+      '<div class="hint">위의 원문 단어' + (NARROW ? '를 누르면' : '에 마우스를 올리면') + ' 뜻을 보고 단어장에 저장할 수 있어요.</div>' + (perfect ? '' : aiExplainHtml()) +
+      '<div class="row"><button class="btn primary" id="nextBtn">다음<span class="pc"> 문장 (Enter)</span></button></div>';
     if (!perfect) aiExplainBind(unknown ? '(입력하지 못함)' : $('#typeIn').value, c.text);
-    $('#nextBtn').onclick = nextSentence; $('#nextBtn').focus();
+    $('#nextBtn').onclick = nextSentence; $('#nextBtn').focus(); requestAnimationFrame(keepInputVisible);
   }
   function finishTyping(arr, b) {
     if (P.mode === 'write') { finishWrite(arr, b, false); return; }
@@ -998,11 +1010,12 @@
     $('#stage').innerHTML =
       '<div class="msg">타수 <b>' + cpm + '</b> · 정확도 <b>' + acc + '%</b></div>' + (ok < total ? aiExplainHtml() : '') +
       '<label class="f" style="margin:0">뜻을 한국어로 입력하세요' +
-      '<input type="text" id="mIn" autocomplete="off" placeholder="뜻을 입력하고 Enter"></label>' +
+      '<input type="text" id="mIn" autocomplete="off" enterkeyhint="done" placeholder="뜻을 입력하고 Enter"></label>' +
       '<div class="row"><button class="btn primary" id="mOk">확인</button><button class="btn" id="mUnknown">모르겠어요</button></div>' +
       '<div id="fb"></div>';
     if (ok < total) aiExplainBind(inp.value, b.m === 'text' ? P.cur.text : P.cur.reading);
-    var m = $('#mIn'); m.focus();
+    if (ok === total) view.querySelector('.prac').classList.add('allok');
+    var m = $('#mIn'); m.focus(); requestAnimationFrame(keepInputVisible);
     m.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); e.stopPropagation(); submitMeaning(); } });
     $('#mOk').onclick = submitMeaning;
     $('#mUnknown').onclick = giveUp;
@@ -1034,7 +1047,7 @@
       $('#accept').parentNode.appendChild(ab);
       ab.onclick = function () { aiCheckMeaning(ans, ab); };
     }
-    m.select(); m.focus();
+    m.select(); m.focus(); requestAnimationFrame(keepInputVisible);
   }
   // 2) 뜻 채점 보조: 등록된 답과 글자는 달라도 의미가 같으면 정답으로 인정한다.
   function aiCheckMeaning(ans, btn) {
@@ -1048,7 +1061,7 @@
       if (P.phase !== 'meaning' || P.lastAnswer !== ans) return;
       var why = r && typeof r.reason === 'string' ? r.reason : '';
       if (r && r.same === true) { accept(); toast('AI: 같은 뜻으로 봤어요. ' + why); }
-      else { reset(); st.textContent = 'AI: 다른 뜻으로 봤어요. ' + why; }
+      else { reset(); st.textContent = 'AI: 다른 뜻으로 봤어요. ' + why; keepInputVisible(); }
     }).catch(function (e) { reset(); if (st.isConnected) st.textContent = aiErr(e); });
   }
   // 3) 오답 설명: 틀린 글자를 짚어 주고 헷갈리기 쉬운 이유를 알려 준다.
@@ -1098,9 +1111,9 @@
       '<div class="msg ok">정답!' + (P.hadWrong && !accepted ? ' (오답DB에는 기록됐어요)' : '') + (accepted ? ' (정정했어요. 허용 답안에 추가됨)' : '') + '</div>';
     $('#stage').innerHTML = head +
       '<div class="msg">뜻: <b>' + esc(c.meanings.join(' / ')) + '</b></div>' +
-      '<div class="row"><button class="btn primary" id="nextBtn">다음 문장 (Enter)</button></div>';
+      '<div class="row"><button class="btn primary" id="nextBtn">다음<span class="pc"> 문장 (Enter)</span></button></div>';
     $('#nextBtn').onclick = nextSentence;
-    $('#nextBtn').focus();
+    $('#nextBtn').focus(); requestAnimationFrame(keepInputVisible);
   }
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Enter' && P && P.phase === 'done' && !e.isComposing && e.target === document.body && (current === 'practice' || current === 'review' || current === 'write' || current === 'word')) { e.preventDefault(); nextSentence(); }
@@ -1140,6 +1153,7 @@
       if (!w.m) h += '<div class="hint">이 단어의 뜻 데이터가 없어요. 직접 적어서 저장하세요.</div><input type="text" class="tm" placeholder="뜻 입력">';
       h += '<button class="btn primary sm" data-save="' + idx + '">단어장에 저장</button>';
     }
+    h += '<button class="btn sm tip-x" type="button">닫기</button>';
     return '<span class="tip">' + h + '</div></span>';
   }
   function renderText() {
@@ -1152,7 +1166,7 @@
   }
   function clampTip(wEl) {
     var tip = wEl.querySelector('.tip'); if (!tip) return;
-    tip.style.marginLeft = '0px'; tip.classList.remove('below');
+    tip.style.marginLeft = '0px'; tip.classList.remove('below'); if (NARROW) return;
     // 틀이 축소돼 있으므로 화면 좌표로 재고, 옮길 거리는 틀 안의 좌표(÷SCALE)로 바꾼다
     var r = tip.getBoundingClientRect(), shift = 0, box = $('#view').getBoundingClientRect();
     if (r.top < box.top + 4) { tip.classList.add('below'); r = tip.getBoundingClientRect(); }  // 위쪽 공간이 모자라면 아래로 띄운다
@@ -1167,12 +1181,20 @@
     save(); sfx('save'); toast('단어장에 저장했어요: ' + tk.w.w); renderText();
     var f = $('#typeIn:not(:disabled)') || $('#mIn'); if (f) f.focus();
   }
+  // 폰: 단어를 누르면 열고, 닫기나 바깥을 누르면 닫는다(넓은 화면은 마우스를 올려서 본다)
+  document.addEventListener('click', function (e) {
+    var w = e.target.closest('.w'), open = view.querySelector('.w.open');
+    if (e.target.closest('.tip') && !e.target.closest('.tip-x')) return;
+    if (open) open.classList.remove('open');
+    if (NARROW && w && w !== open && !e.target.closest('.tip')) w.classList.add('open');
+  });
   function bindWordEvents() {
     var el = $('#textJp'); if (!el) return;
     el.addEventListener('mouseover', function (e) { var w = e.target.closest('.w'); if (w) clampTip(w); });
     el.addEventListener('focusin', function (e) { var w = e.target.closest('.w'); if (w) clampTip(w); });
     el.addEventListener('click', function (e) {
       var b = e.target.closest('[data-save]'); if (!b) return;
+      e.stopPropagation();
       var tm = b.parentNode.querySelector('.tm'); saveWord(+b.dataset.save, tm ? tm.value : '');
     });
     el.addEventListener('keydown', function (e) {
