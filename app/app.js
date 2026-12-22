@@ -352,7 +352,7 @@
   function keepInputVisible() {
     var t = document.activeElement, vv = window.visualViewport;
     if (!NARROW || !vv || !(typingField(t) || (t && t.id === 'nextBtn'))) return;
-    var fb = $('#fb'), low = t.id === 'mIn' && (fb && fb.firstChild ? fb : $('#mOk')) || t;
+    var fb = $('#fb'), low = t.id === 'kIn' ? $('#kLines') : t.id === 'mIn' && (fb && fb.firstChild ? fb : $('#mOk')) || t;
     var hidden = low.getBoundingClientRect().bottom + 12 - (vv.offsetTop + vv.height);
     if (hidden > 0) window.scrollBy(0, hidden);
   }
@@ -1574,51 +1574,65 @@
     stopKana();
     var ks = kanaState(), stages = JP_DATA.KANA_STAGES; si = Math.min(si, ks.open); ks.stage = si; save();
     var st = stages[si];
-    K = { si: si, items: kanaItems(st), i: 0, typed: '', keys: 0, typos: 0, correct: 0, start: 0, bad: false };
+    K = { si: si, items: kanaItems(st), i: 0, typed: '', comp: '', used: 0, len: 0, kd: 0, ins: 0, keys: 0, typos: 0, correct: 0, start: 0, bad: false };
     view.innerHTML =
-      '<div class="ptop"><div class="wp"><div class="lab2">현재 연습 단계</div>' +
+      '<div class="prac kana"><div class="ptop"><div class="wp"><div class="lab2">현재 연습 단계</div>' +
       '<select id="kSel" aria-label="자리 연습 단계">' + stages.map(function (s, i) {
         return '<option value="' + i + '"' + (i === si ? ' selected' : '') + (i > ks.open ? ' disabled' : '') + '>' + (i + 1) + '. ' + esc(s.name) + (i > ks.open ? ' 🔒' : '') + '</option>';
       }).join('') + '</select>' +
-      '<div class="lab2" style="margin-top:4px">진행 상황</div><div><span id="kProg">0</span> / ' + K.items.length + '</div></div>' +
+      '<div class="lab2 pc" style="margin-top:4px">진행 상황</div><div class="pc"><span id="kProg">0</span> / ' + K.items.length + '</div></div>' +
       '<div class="board"><div class="bars">' +
       '<span class="lab">진행도</span><div class="bar2"><i id="bdProg"></i></div><span id="bdProgT"></span>' +
       '<span class="lab">타수</span><div class="bar2"><i id="bdCpm"></i></div><span id="bdCpmT"></span>' +
       '<span class="lab">정확도</span><div class="bar2"><i id="bdAcc"></i></div><span id="bdAccT"></span></div>' +
-      '<div class="w2" style="margin-top:3px">오타 <b id="bdTypo">0</b> · 목표 ' + tcpm() + '타/' + tacc() + '% 넘으면 다음 단계</div></div>' +
+      '<div class="w2" style="margin-top:3px">오타 <b id="bdTypo">0</b> · 목표 ' + kanaGoal('/') + ' 넘으면 다음 단계</div></div>' +
       '<div class="face" id="face"></div></div>' +
       '<div class="lines" id="kLines" style="cursor:text"><div class="kana-row" id="kRow" lang="ja"></div>' +
       '<div class="row" style="padding:0 12px"><div class="kana-typed" id="kTyped" aria-live="polite"></div><span class="rom" id="kRom"></span></div>' +
-      '<input class="kana-in" id="kIn" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="로마자 입력"></div>' +
-      '<div style="margin-top:8px">' + keyboardHtml() + '<div class="finger" id="kFinger"></div></div>' +
-      '<div class="hint" style="margin-top:4px">영문(A) 상태에서 로마자로 치세요. 일본어 IME로 가나를 직접 쳐도 맞으면 넘어가요. 화면을 누르면 입력이 다시 잡혀요.</div>';
+      '<input class="kana-in" id="kIn" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="로마자 입력"><div class="kana-tap">여기를 누르면 자판이 열려요</div></div>' +
+      '<div class="kana-goal">정확도 ' + tacc() + '%를 넘으면 다음 단계가 열려요. 영문 자판에서 로마자로 치세요.</div>' +
+      '<div class="pc" style="margin-top:8px">' + keyboardHtml() + '<div class="finger" id="kFinger"></div></div>' +
+      '<div class="hint pc" style="margin-top:4px">영문(A) 상태에서 로마자로 치세요. 일본어 IME로 가나를 직접 쳐도 맞으면 넘어가요. 화면을 누르면 입력이 다시 잡혀요.</div></div>';
+    if (NARROW) window.scrollTo(0, 0);
     var inp = $('#kIn');
     $('#kSel').onchange = function () { startKana(+this.value); };
     $('#kLines').onclick = function () { inp.focus(); };
     inp.addEventListener('keydown', function (e) {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
-      if (e.key.length === 1 || e.key === 'Process') { K.keys++; if (!K.start) K.start = performance.now(); }
+      if (e.key.length === 1 || e.key === 'Process') { K.kd++; K.keys = Math.max(K.kd, K.ins); if (!K.start) K.start = performance.now(); }
     });
-    inp.addEventListener('input', function (e) { if (!e.isComposing) kanaHandle(inp); });
-    inp.addEventListener('compositionend', function () { kanaHandle(inp); });
+    inp.addEventListener('input', function (e) { kanaHandle(inp, e.isComposing); });
+    inp.addEventListener('compositionend', function () { kanaHandle(inp, false); });
     KT = setInterval(kanaBoard, 500);
-    kanaRender(); inp.focus();
+    kanaRender(); inp.focus(); requestAnimationFrame(keepInputVisible);
   }
   function kanaCands(x) { return JP_DATA.ROMA[x] || []; }
-  function kanaHandle(inp) {
+  // 폰에서는 타수를 재기 어려우므로 정확도만 본다
+  function kanaGoal(sep) { return (NARROW ? '정확도 ' : tcpm() + '타' + sep) + tacc() + '%'; }
+  // 폰 자판은 영문도 '조합 중'으로 보내고, 조합 중에 칸을 비우면 앞 글자가 되살아나기도 한다.
+  // 그래서 조합 중에는 칸을 비우지 않고 이미 쓴 글자 수(K.used)만 기억하고, 조합이 끝나면 비운다.
+  function kanaHandle(inp, composing) {
     if (!K || K.i >= K.items.length) return;
-    var v = inp.value.replace(/\s+/g, ''), target = K.items[K.i];
-    if (!v) { K.typed = ''; kanaRender(); return; }
-    if (!K.start) K.start = performance.now();
-    var low = v.toLowerCase(), cands = kanaCands(target);
+    var all = inp.value.replace(/\s+/g, '');
+    if (all.length > K.len) K.ins += all.length - K.len;   // 폰 자판은 어떤 키인지 알려 주지 않아서 늘어난 글자로도 센다(PC는 keydown 쪽이 같거나 크다)
+    K.len = all.length; K.used = Math.min(K.used, all.length); K.keys = Math.max(K.kd, K.ins);
+    if (all && !K.start) K.start = performance.now();
+    var v = all.slice(K.used), target = K.items[K.i], low = v.toLowerCase(), cands = kanaCands(target);
+    function used() { K.typed = K.comp = ''; if (composing) K.used = all.length; else { inp.value = ''; K.used = K.len = 0; } }
+    if (!v) { used(); if (!K.bad) kanaRender(); return; }
     if (/[^\x00-\x7f]/.test(v)) {                         // 가나를 직접 친 경우
-      inp.value = ''; K.typed = '';
-      if (Kana.kataToHira(v) === Kana.kataToHira(target)) kanaOk(); else kanaTypo(v);
-      return;
+      if (Kana.kataToHira(v) === Kana.kataToHira(target)) { used(); kanaOk(); return; }
+      if (/[\u1100-\u11ff\u3130-\u318f\uac00-\ud7a3]/.test(v)) {   // 한글 자판
+        if (!K.han) { K.han = true; toast('한글 자판이에요. 영문 자판으로 바꿔 주세요.'); }
+        if (!composing) used();
+        return;
+      }
+      if (composing) { K.typed = ''; K.comp = v; K.bad = false; kanaRender(); return; }   // は → ば 처럼 아직 만드는 중
+      used(); kanaTypo(v); return;
     }
-    if (cands.indexOf(low) >= 0) { inp.value = ''; K.typed = ''; kanaOk(); return; }
-    if (cands.some(function (c) { return c.indexOf(low) === 0; })) { K.typed = low; K.bad = false; kanaRender(); return; }
-    inp.value = ''; K.typed = ''; kanaTypo(low);
+    if (cands.indexOf(low) >= 0) { used(); kanaOk(); return; }
+    if (cands.some(function (c) { return c.indexOf(low) === 0; })) { K.typed = low; K.comp = ''; K.bad = false; kanaRender(); return; }
+    used(); kanaTypo(low);
   }
   function kanaOk() { K.correct++; K.i++; K.bad = false; if (K.i >= K.items.length) kanaFinish(); else kanaRender(); }
   function kanaTypo(v) { sfx('typo'); K.typos++; K.bad = v; kanaRender(); }
@@ -1637,21 +1651,21 @@
   }
   function kanaRender() {
     var row = '', j, x;
-    for (j = Math.max(0, K.i - 2); j < K.i; j++) row += '<span class="kc done">' + esc(K.items[j]) + '</span>';
-    for (j = K.i; j < Math.min(K.items.length, K.i + 6); j++) row += '<span class="kc' + (j === K.i ? ' now' : '') + '">' + esc(K.items[j]) + '</span>';
+    for (j = Math.max(0, K.i - (NARROW ? 1 : 2)); j < K.i; j++) row += '<span class="kc done">' + esc(K.items[j]) + '</span>';
+    for (j = K.i; j < Math.min(K.items.length, K.i + (NARROW ? 4 : 6)); j++) row += '<span class="kc' + (j === K.i ? ' now' : '') + '">' + esc(K.items[j]) + '</span>';
     $('#kRow').innerHTML = row;
     x = K.items[K.i];
     var cands = kanaCands(x), cand = cands.filter(function (c) { return c.indexOf(K.typed) === 0; })[0] || cands[0] || '';
     var nk = cand.charAt(K.typed.length);
-    var td = $('#kTyped'); td.textContent = K.bad ? K.bad + ' ✗' : K.typed; td.className = 'kana-typed' + (K.bad ? ' badk' : '');
-    $('#kRom').textContent = '로마자: ' + cands.join(' / ');
+    var td = $('#kTyped'); td.textContent = K.bad ? K.bad + ' ✗' : K.comp || K.typed; td.className = 'kana-typed' + (K.bad ? ' badk' : '');
+    $('#kRom').textContent = (NARROW ? '' : '로마자: ') + cands.join(' / ');
     Array.prototype.forEach.call(view.querySelectorAll('.kb .k'), function (k) { k.classList.toggle('next', k.dataset.k === nk); });
     $('#kFinger').textContent = nk ? '다음 키 ' + nk.toUpperCase() + ' · ' + FNAME[FINGER[nk]] : '';
     kanaBoard();
   }
   function kanaFinish() {
     var s = kanaStats(), ks = kanaState(), si = K.si, stages = JP_DATA.KANA_STAGES;
-    var pass = s.acc >= tacc() && s.cpm >= tcpm(), b = ks.best[si] || {};
+    var pass = s.acc >= tacc() && (NARROW || s.cpm >= tcpm()), b = ks.best[si] || {};
     if (!b.cpm || s.cpm > b.cpm) ks.best[si] = { cpm: s.cpm, acc: s.acc, day: dayKey() };
     var opened = false;
     if (pass && si === ks.open && si < stages.length - 1) { ks.open = si + 1; opened = true; }
@@ -1663,7 +1677,7 @@
     showPop('자리 연습 결과',
       '<div class="pb"><div class="face">' + faceSvg(pass ? 'happy' : s.acc >= 80 ? 'ok' : 'sad') + '</div><div class="board">' +
       '단계 : ' + (si + 1) + '. ' + esc(stages[si].name) + '<br>총 타수 : ' + keys + '타<br>오타 수 : ' + typos + '<br>타수 : ' + s.cpm + '타/분<br>정확도 : ' + s.acc + '%<br>연습 시간 : ' + Math.floor(secs / 60) + '분 ' + (secs % 60) + '초' +
-      '<br><span class="w2">' + (opened ? '목표 달성! 다음 단계가 열렸어요.' : pass ? '목표 달성!' : '목표 ' + tcpm() + '타 / ' + tacc() + '%에 조금 더!') + '</span></div></div>',
+      '<br><span class="w2">' + (opened ? '목표 달성! 다음 단계가 열렸어요.' : pass ? '목표 달성!' : '목표 ' + kanaGoal(' / ') + '에 조금 더!') + '</span></div></div>',
       [{ t: opened ? '다음 단계' : '계속', f: function () { startKana(opened ? si + 1 : si); } }, { t: '그만', f: function () { go('menu'); } }]);
   }
   function kanaRecordHtml() {
@@ -1800,6 +1814,7 @@
   }
   function renderLongSelect() {
     var list = allLong(); if (!LSEL || !longById(LSEL)) LSEL = list[0] && list[0].id;
+    var ul = $('.lt-list'), top = ul ? ul.scrollTop : 0;   // 글을 고를 때마다 목록이 맨 위로 튀지 않게
     var t = longById(LSEL), st = t && S.longStats[t.id], n = t ? longLines(t).length : 0;
     view.innerHTML =
       '<div class="lt-select"><div class="board"><div class="lab" style="margin-bottom:4px">긴 글 목록</div><ul class="lt-list" role="listbox" aria-label="긴 글 목록">' +
@@ -1813,7 +1828,7 @@
       '<button class="btn" id="ltNew">불러오기 (붙여넣기)</button>' +
       '<button class="btn" id="ltRen"' + (t && t.mine ? '' : ' disabled') + '>제목·급수 변경</button>' +
       '<button class="btn" id="ltDel"' + (t && t.mine ? '' : ' disabled') + '>지우기</button>' +
-      '<button class="btn" data-go="menu">취소</button></div></div>' +
+      '<button class="btn pc" data-go="menu">취소</button></div></div>' +
       (t ? '<div class="card" style="margin-top:10px"><b lang="ja">' + esc(t.title) + '</b> · ' + esc(t.by || '') + (t.src ? ' · 출처 ' + esc(t.src) : '') + ' · ' + n + '줄' +
         (st && st.best ? ' · 최고 ' + st.best.cpm + '타 / ' + st.best.acc + '%' : '') +
         (st && st.wrongLines && st.wrongLines.length ? ' · <button class="btn sm" id="ltRetry">틀린 줄 ' + st.wrongLines.length + '개 다시 치기</button>' : '') +
@@ -1821,6 +1836,7 @@
         (t.mine && aiShown() ? '<div style="margin-top:6px"><button class="btn sm" id="ltFuri">' + (t.ruby ? 'AI 후리가나 다시 달기' : 'AI로 후리가나 달기') + '</button> <span class="hint" id="ltFuriMsg"></span></div>' : '') +
         (t.mine && !t.ruby ? '<div class="hint" style="margin-top:6px">이 글에는 아직 후리가나가 없어요.</div>' : '') +
         '<div class="hint" style="margin-top:6px">한 줄씩 한자까지 변환해서 치고 Enter로 넘어가요. 원문의 낱말을 누르면 단어장에 저장해요. 다 치면 결과와 함께 번역을 확인할 수 있어요.</div></div>' : '');
+    $('.lt-list').scrollTop = top;
     Array.prototype.forEach.call(view.querySelectorAll('[data-lt]'), function (b) {
       b.onclick = function () { LSEL = b.dataset.lt; renderLongSelect(); };
       b.ondblclick = function () { LSEL = b.dataset.lt; startLong(longById(LSEL)); };
@@ -1871,11 +1887,11 @@
   function startLong(t, only) {
     var lines = longLines(t);
     if (only && only.length) lines = only.map(function (i) { return lines[i] && Object.assign({ orig: i }, lines[i]); }).filter(Boolean);
-    L = { t: t, lines: lines, i: 0, raw: '', res: [], keys: 0, start: 0, retry: !!(only && only.length) };
+    L = { t: t, lines: lines, i: 0, raw: '', res: [], keys: 0, kd: 0, ins: 0, start: 0, retry: !!(only && only.length) };
     setTitle('long');
     view.innerHTML =
-      '<div class="ptop"><div class="wp"><div class="lab2">긴 글</div><span lang="ja">' + esc(t.title) + '</span><span>' + esc(t.by || '') + (L.retry ? ' · 틀린 줄만' : '') + '</span>' +
-      '<div class="lab2" style="margin-top:4px">진행</div><span><b id="ltN">1</b> / ' + lines.length + '줄</span>' +
+      '<div class="prac lt"><div class="ptop"><div class="wp"><div class="lab2">긴 글</div><span lang="ja">' + esc(t.title) + '</span><span>' + esc(t.by || '') + (L.retry ? ' · 틀린 줄만' : '') + '</span>' +
+      '<div class="lab2 pc" style="margin-top:4px">진행</div><span class="pc"><b id="ltN">1</b> / ' + lines.length + '줄</span>' +
       '<label><input type="checkbox" id="ltFuriChk"' + (S.settings.furigana ? ' checked' : '') + '> 후리가나 보이기</label></div>' +
       '<div class="board"><div class="bars">' +
       '<span class="lab">진행도</span><div class="bar2"><i id="bdProg"></i></div><span id="bdProgT"></span>' +
@@ -1884,10 +1900,12 @@
       '<div class="w2" style="margin-top:3px">오타 <b id="bdTypo">0</b> · 목표 ' + tcpm() + '타/' + tacc() + '%</div></div>' +
       '<div class="face" id="face"></div></div>' +
       '<div class="lines lt-lines" id="ltLines" lang="ja"></div>' +
-      '<div class="pctl"><button class="btn sm" id="ltPrev">이전 줄 (PgUp)</button><button class="btn sm" id="ltSkip">건너뛰기 (PgDn)</button><button class="btn sm" id="ltStop">그만 치기</button><button class="btn sm" data-go="help">입력 방법</button>' +
-      '<div class="hint">IME로 한자까지 변환해서 치고 Enter를 누르면 다음 줄로 가요. 、。「」 같은 문장부호도 쳐야 해요(로마자로는 , . [ ]).</div></div>';
+      '<div class="pctl"><button class="btn sm primary phone" id="ltDone">이 줄 완료</button><button class="btn sm" id="ltPrev">이전 줄<span class="pc"> (PgUp)</span></button><button class="btn sm" id="ltSkip">건너뛰기<span class="pc"> (PgDn)</span></button><button class="btn sm" id="ltStop">그만 치기</button><button class="btn sm pc" data-go="help">입력 방법</button>' +
+      '<div class="hint pc">IME로 한자까지 변환해서 치고 Enter를 누르면 다음 줄로 가요. 、。「」 같은 문장부호도 쳐야 해요(로마자로는 , . [ ]).</div></div></div>';
+    if (NARROW) window.scrollTo(0, 0);
     $('#ltFuriChk').onchange = function () { S.settings.furigana = this.checked; save(); longRender(); };
     bindLongWords($('#ltLines'), t, lines, function () { var i = $('#ltIn'); if (i) { longRender(); } });
+    $('#ltDone').onclick = function () { longCommit(); var i = $('#ltIn'); if (i) i.focus(); };
     $('#ltPrev').onclick = function () { longMove(-1); };
     $('#ltSkip').onclick = function () { longMove(1); };
     $('#ltStop').onclick = function () { longFinish(); };
@@ -1904,26 +1922,29 @@
     return h;
   }
   function longRender() {
-    var html = '', j, ln, r;
-    for (j = Math.max(0, L.i - 2); j < L.i; j++) {
+    var html = '', j, ln, r, near = NARROW ? 1 : 2;   // 폰은 앞뒤 한 줄씩만
+    for (j = Math.max(0, L.i - near); j < L.i; j++) {
       ln = L.lines[j]; r = L.res[j];
       html += '<div class="pair dim"><div class="src">' + longSrcHtml(ln, j) + '</div><div class="typed">' + (r ? r.html + ' <span class="hint">' + r.acc + '%</span>' : '<span class="hint">건너뜀</span>') + '</div></div>';
     }
     if (L.i < L.lines.length) html += '<div class="pair cur"><div class="src">' + longSrcHtml(L.lines[L.i], L.i) + '</div>' +
-      '<div class="band"><input type="text" id="ltIn" autocomplete="off" spellcheck="false" aria-label="이 줄 입력" placeholder="이 줄을 치고 Enter"></div></div>';
-    for (j = L.i + 1; j < Math.min(L.lines.length, L.i + 3); j++) html += '<div class="pair"><div class="src dim">' + longSrcHtml(L.lines[j], j) + '</div></div>';
+      '<div class="band"><input type="text" id="ltIn" autocomplete="off" autocapitalize="off" autocorrect="off" enterkeyhint="next" spellcheck="false" aria-label="이 줄 입력" placeholder="이 줄을 치고 Enter"></div></div>';
+    for (j = L.i + 1; j < Math.min(L.lines.length, L.i + near + 1); j++) html += '<div class="pair"><div class="src dim">' + longSrcHtml(L.lines[j], j) + '</div></div>';
     $('#ltLines').innerHTML = html;
     $('#ltN').textContent = Math.min(L.i + 1, L.lines.length);
     var inp = $('#ltIn'); if (!inp) return;
-    inp.value = L.raw; inp.focus();
+    inp.value = L.raw; inp.focus(); requestAnimationFrame(keepInputVisible);
     inp.addEventListener('keydown', function (e) {
       if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); e.stopPropagation(); longCommit(); return; }
       if (e.key === 'PageUp') { e.preventDefault(); longMove(-1); return; }
       if (e.key === 'PageDown') { e.preventDefault(); longMove(1); return; }
       if (e.ctrlKey || e.metaKey || e.altKey) return;
-      if (e.key.length === 1 || e.key === 'Process') { L.keys++; if (!L.start) L.start = performance.now(); }
+      if (e.key.length === 1 || e.key === 'Process') { L.kd++; L.keys = Math.max(L.kd, L.ins); if (!L.start) L.start = performance.now(); }
     });
-    inp.addEventListener('input', function () { if (!L.start) L.start = performance.now(); L.raw = inp.value; longLive(); });
+    inp.addEventListener('input', function () { if (!L.start) L.start = performance.now();
+      if (inp.value.length > L.raw.length) { L.ins += inp.value.length - L.raw.length; L.keys = Math.max(L.kd, L.ins); }   // 폰 자판은 키 이름을 알려 주지 않는다
+      L.raw = inp.value; longLive();
+    });
     longLive();
   }
   function longLive() {
@@ -2251,7 +2272,7 @@
       '<label class="row" style="justify-content:space-between"><span>채점 기준</span><select id="sGrade" style="width:auto"><option value="kanji"' + (st.grade === 'kanji' ? ' selected' : '') + '>한자까지 채점</option><option value="kana"' + (st.grade === 'kana' ? ' selected' : '') + '>가나로 채점</option></select></label>' +
       num('sTcpm', '목표 타수', st.tcpm || 150, 100, 800, '타') + num('sTacc', '목표 정확도', st.tacc || 95, 80, 100, '%') +
       num('sGoal', '하루 목표', st.goal, 1, 200, '문장') + num('sKanaN', '자리 연습 1회', st.kanaN || 40, 10, 120, '글자') + num('sWordN', '낱말 연습 1회', st.wordN || 20, 5, 120, '낱말') +
-      '<p class="hint">목표 타수·정확도를 넘기면 자리 연습 다음 단계가 열리고, 정보창 막대 색이 바뀌어요.</p></div></div></div>' +
+      '<p class="hint">목표 타수·정확도를 넘기면 자리 연습 다음 단계가 열리고, 정보창 막대 색이 바뀌어요. 폰에서는 정확도만 넘기면 열려요.</p></div></div></div>' +
       '<div><div class="card"><h2>소리</h2><div style="display:grid;gap:8px">' +
       '<label class="row" style="justify-content:space-between"><span>효과음 크기</span><input type="range" id="sVol" min="0" max="100" value="' + Math.round(sfxVol() * 100) + '" style="width:160px"></label>' +
       '<label class="row" style="justify-content:space-between"><span>배경음악 크기</span><input type="range" id="sBgmVol" min="0" max="100" value="' + (st.bgmVol === undefined ? 35 : st.bgmVol) + '" style="width:160px"></label>' +

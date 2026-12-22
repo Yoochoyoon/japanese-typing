@@ -410,10 +410,6 @@ html.m body { background: #fbf9f1; }
 .tt.narrow .mgrid .btn .nb { font-size: 12px; }
 
 /* 자판 그림: 폭에 맞춰 줄어든다 */
-.tt.narrow .kb { padding: 6px 4px; }
-.tt.narrow .kb .kr { gap: 2px; }
-.tt.narrow .kb .k { flex: 1 1 0; min-width: 0; height: 32px; font-size: 12px; }
-.tt.narrow .kb .k.wide { flex-grow: 1.4; } .tt.narrow .kb .k.wider { flex-grow: 1.7; } .tt.narrow .kb .k.space { flex: 0 1 180px; }
 /* 카드 묶음(설정 · 기록)은 한 열로 */
 .tt.narrow .grid { grid-template-columns: minmax(0, 1fr) !important; }
 
@@ -469,3 +465,30 @@ html.m body { background: #fbf9f1; }
 @media (prefers-reduced-motion: reduce) { .tt.narrow .w.open .tip { animation: none; } }
 /* 알림은 위쪽에: 아래에 두면 버튼과 자판에 겹친다 */
 html.m .toast { top: 12px; bottom: auto; width: max-content; }
+
+/* ===== 폰: 자리 연습 · 긴 글 ===== */
+.kana-tap, .kana-goal, .phone { display: none; }
+.tt.narrow .phone { display: inline-flex; }
+/* 자리 연습: 화면 속 자판 대신 지금 칠 가나와 로마자를 크게 */
+.tt.narrow .prac.kana .lines { text-align: center; padding: 14px 10px; }
+.tt.narrow .kana-row { padding: 0; min-height: 112px; align-items: center; justify-content: center; overflow: hidden; }
+.tt.narrow .kana-row .kc { flex: none; width: 40px; height: 40px; font-size: 24px; }
+.tt.narrow .kana-row .kc.now { width: 112px; height: 112px; font-size: 76px; }
+.tt.narrow .prac.kana .lines .row { padding: 0 !important; margin-top: 10px; flex-direction: column; gap: 4px; align-items: center; }
+.tt.narrow .prac.kana .rom { order: -1; font: 700 28px ui-monospace, Consolas, monospace; letter-spacing: .06em; color: var(--accent); }
+.tt.narrow .kana-typed { font-size: 26px; min-height: 36px; }
+.tt.narrow:not(.kbd) .kana-tap { display: block; font-size: 15px; color: var(--muted); }
+.tt.narrow .kana-goal { display: block; order: 3; font-size: 14px; color: var(--muted); }
+/* 긴 글 */
+.tt.narrow .prac.lt .lines { padding: 6px 10px 10px; }
+.tt.narrow .prac.lt .pair { padding-left: 0; }
+.tt.narrow .prac.lt .pair.cur { box-shadow: none; }
+.tt.narrow.kbd .prac.lt .pair.dim { display: none; }
+.tt.narrow .prac.lt #ltDone { flex: 1 0 100%; font-size: 16px; justify-content: center; }
+.tt.narrow .lt-list { min-height: 0; max-height: 46vh; }
+.tt.narrow .lt-list button { min-height: 44px; font-size: 16px; }
+.tt.narrow .lt-btns { grid-template-columns: 1fr 1fr; }
+.tt.narrow .lt-btns #ltGo { grid-column: 1 / -1; }
+.tt.narrow .lt-btns .btn:disabled { display: none; }
+.tt.narrow .lt-btns #ltNew:has(+ :disabled) { grid-column: 1 / -1; }
+.tt.narrow .lt-read { max-height: 40vh; }
