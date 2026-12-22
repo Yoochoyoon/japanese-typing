@@ -57,11 +57,11 @@
       if (!snap.exists) return push();
       var rt = snap.data().updatedAt || 0;
       var remoteRaw = snap.data().json;
-      // 내용이 같으면 아무것도 하지 않는다. 다시 불러오기는 탭당 한 번만 해서 반복되지 않게 한다.
+      // 내용이 같으면 아무것도 하지 않는다. 같은 원격 기록으로는 한 번만 다시 불러온다(반복 방지).
       if (rt > lt && remoteRaw !== localRaw()) {
-        var done = false; try { done = sessionStorage.getItem('jp-pulled') === '1'; } catch (e) { }
+        var done = false; try { done = sessionStorage.getItem('jp-pulled') === String(rt); } catch (e) { }
         if (done) return;
-        try { sessionStorage.setItem('jp-pulled', '1'); } catch (e) { }
+        try { sessionStorage.setItem('jp-pulled', String(rt)); } catch (e) { }
         localStorage.setItem(DATA_KEY, remoteRaw); location.reload();
       }
       else if (lt > rt) return push();

@@ -19,6 +19,7 @@ def bump_versions():
     v = str(int(time.time()))
     html = read('index.html')
     html = re.sub(r'<script src="([a-z]+\.js)(\?v=\d+)?"></script>', lambda m: '<script src="%s?v=%s"></script>' % (m.group(1), v), html)
+    html = re.sub(r'href="([a-z]+\.css)(\?v=\d+)?"', lambda m: 'href="%s?v=%s"' % (m.group(1), v), html)
     with open(os.path.join(HERE, 'index.html'), 'w', encoding='utf-8', newline='\n') as f:
         f.write(html)
 

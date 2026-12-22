@@ -405,23 +405,36 @@
 
   /* ---------- 800×600 틀 (화면에 맞춰 축소) ---------- */
   var SCALE = 1;
+  var NARROW = false;
   function fit() {
     var vw = document.documentElement.clientWidth || window.innerWidth, vh = document.documentElement.clientHeight || window.innerHeight, tt = $('#tt'), wrap = $('#ttWrap');
-    var narrow = vw < 640 && vh > vw;   // 폰 세로: 폭 480 기준으로 세로로 길게 쓴다
-    var W = narrow ? 480 : 800;
-    SCALE = narrow ? vw / W : Math.min(vw / W, vh / 600, 1.5);
-    tt.classList.toggle('narrow', narrow);
-    document.documentElement.style.overflow = document.body.style.overflow = narrow ? '' : 'hidden';   // 넓은 화면은 틀이 늘 창 안에 들어가므로 스크롤바가 생기지 않게
-    tt.style.width = W + 'px';
-    tt.style.height = narrow ? 'auto' : '600px';
-    tt.style.minHeight = narrow ? Math.ceil(vh / SCALE) + 'px' : '';
+    // 폭만 본다. 높이까지 보면 폰 자판이 올라와 화면이 낮아질 때 PC 배치로 바뀐다.
+    NARROW = vw < 640;
+    tt.classList.toggle('narrow', NARROW);
+    document.documentElement.classList.toggle('m', NARROW);
+    document.documentElement.style.overflow = document.body.style.overflow = NARROW ? '' : 'hidden';   // 넓은 화면은 틀이 늘 창 안에 들어가므로 스크롤바가 생기지 않게
+    if (NARROW) {   // 폰: 축소하지 않고 실제 폭으로 그린다(크기는 genko.css의 .narrow)
+      SCALE = 1;
+      tt.style.width = tt.style.height = tt.style.transform = wrap.style.width = wrap.style.height = wrap.style.marginTop = '';
+      return;
+    }
+    SCALE = Math.min(vw / 800, vh / 600, 1.5);
+    tt.style.width = '800px';
+    tt.style.height = '600px';
     tt.style.transform = 'scale(' + SCALE + ')';
-    wrap.style.width = Math.floor(W * SCALE) + 'px';
-    wrap.style.height = Math.ceil(tt.offsetHeight * SCALE) + 'px';
-    wrap.style.marginTop = narrow ? '0' : Math.max(0, Math.floor((vh - 600 * SCALE) / 2)) + 'px';
+    wrap.style.width = Math.floor(800 * SCALE) + 'px';
+    wrap.style.height = Math.ceil(600 * SCALE) + 'px';
+    wrap.style.marginTop = Math.max(0, Math.floor((vh - 600 * SCALE) / 2)) + 'px';
   }
   window.addEventListener('resize', fit);
-  if (window.ResizeObserver) new ResizeObserver(function () { $('#ttWrap').style.height = Math.ceil($('#tt').offsetHeight * SCALE) + 'px'; }).observe($('#tt'));
+  // 폰 자판이 올라와 입력 칸이 가려지면 자판 바로 위까지 올린다
+  function keepInputVisible() {
+    var t = document.activeElement, vv = window.visualViewport;
+    if (!NARROW || !vv || !typingField(t)) return;
+    var hidden = t.getBoundingClientRect().bottom + 12 - (vv.offsetTop + vv.height);
+    if (hidden > 0) window.scrollBy(0, hidden);
+  }
+  if (window.visualViewport) visualViewport.addEventListener('resize', keepInputVisible);
 
   /* ---------- 원고지 칸: 연습 글자를 한 칸에 한 글자씩 ---------- */
   // 원문·채점 줄·긴 글 줄의 글자를 <span class="gc">로 나누고, 후리가나(ruby)는 칸 위 여백에 올린다.
@@ -477,7 +490,7 @@
     settings: '환 경 설 정', help: '입 력 방 법', end: '끝'
   };
   var current = 'menu';
-  function setTitle(v) { var t = $('#ttTitle'); t.hidden = !TITLES[v]; t.textContent = TITLES[v] || ''; }
+  function setTitle(v) { var t = $('#ttTitle'); t.hidden = !TITLES[v]; t.textContent = TITLES[v] || ''; $('#tt').classList.toggle('at-menu', !TITLES[v]); }
   // 결과 팝업 (한컴의 '연습 결과' 창)
   function closePop() { var p = $('#tt .pop-back'); if (p) p.remove(); }
   function showPop(title, bodyHtml, buttons) {
@@ -491,10 +504,24 @@
     d.querySelector('[data-pb="0"]').focus();
   }
   function updateBadges() { var wb = $('#wrongBadge'), n = wrongCount(); wb.textContent = n; wb.hidden = !n; updateDueBadge(); }
+  // 폰의 뒤로 가기: 연습 화면에서 누르면 사이트를 나가지 않고 처음 화면으로 간다
+  function inSub() { return !!(history.state && history.state.sub); }
+  function trackBack(v) {
+    try {
+      if (v === 'menu') { if (inSub()) history.back(); }
+      else if (NARROW && !inSub()) history.pushState({ sub: 1 }, '');
+    } catch (e) { }
+  }
+  window.addEventListener('popstate', function () { if (!inSub() && current !== 'menu') go('menu'); });
+  // 이어하기: 마지막으로 연 연습(이 기기에만 기억)
+  var LAST_LS = 'jp-typing-last';
+  function lastMode() { var v = null; try { v = localStorage.getItem(LAST_LS); } catch (e) { } return MENU.filter(function (m) { return m.v === v; })[0]; }
   function go(v) {
-    current = v; setTitle(v);
+    if (!TITLES[v]) v = 'menu';
+    current = v; setTitle(v); trackBack(v);
+    if (/^(kana|word|practice|long)$/.test(v)) try { localStorage.setItem(LAST_LS, v); } catch (e) { }
     updateBadges(); stopKana(); stopGame(); closePop();
-    view.scrollTop = 0;
+    view.scrollTop = 0; if (NARROW) window.scrollTo(0, 0);
     if (v === 'practice' || v === 'review' || v === 'write' || v === 'word') startPractice(v);
     else if (v === 'kana') renderKanaSelect();
     else if (v === 'long') renderLongSelect();
@@ -518,13 +545,13 @@
 
   /* ---------- 처음 화면 (한컴 메인 메뉴 배치) ---------- */
   var MENU = [
-    { v: 'kana', ico: 'あ', t: '자리 연습', d: '가나를 보고 로마자를 쳐서 자판 자리를 익혀요. あ행부터 한 행씩 늘어나고, 목표 타수와 정확도를 넘기면 다음 단계가 열려요. 가상 키보드에 칠 키와 손가락이 표시돼요.' },
-    { v: 'word', ico: '語', t: '낱말 연습', d: 'JLPT N3·N2·N1 낱말(급마다 500개), 기초 낱말 100개, 내 단어장 낱말을 하나씩 한자까지 변환해서 쳐요. 다 치면 뜻을 한국어로 입력해요. 틀린 낱말은 단어장에 들어가 복습 일정이 잡혀요.' },
-    { v: 'practice', ico: '文', t: '짧은 글 연습', d: '짧은 문장을 한자 포함 원문 기준으로 쳐요. 틀린 글자만 짚어 주고, 다 치면 뜻을 입력해요. 모르는 단어는 마우스를 올려 단어장에 저장해요. 틀리면 오답DB에 쌓여요.' },
-    { v: 'long', ico: '書', t: '긴 글 연습', d: '일본 문학 작품(저작권 만료)이나 직접 붙여 넣은 글을 문단별로 쳐요. 실시간으로 타수와 정확도를 보여주고, 다 치면 번역을 적어 보거나 AI 번역·해설을 볼 수 있어요.' },
-    { v: 'game', ico: '遊', t: '놀이', d: '단어 소나기(떨어지는 낱말 치기)와 보물 캐기(바위 낱말을 쳐서 보석 캐기). JLPT 급수 낱말(기본)이나 기초 낱말, 내 단어장 낱말로 놀아요. 놓친 낱말은 단어장에 넣을 수 있어요.' },
-    { v: 'settings', ico: '設', t: '환경 설정', d: '채점 기준, 후리가나, 목표 타수·정확도, 하루 목표, 1회 연습 개수, AI 도우미, 기록 백업을 설정해요.' },
-    { v: 'end', ico: '終', t: '끝', d: '오늘 연습을 마쳐요.' }
+    { v: 'kana', ico: 'あ', t: '자리 연습', s: '가나와 자판 익히기', d: '가나를 보고 로마자를 쳐서 자판 자리를 익혀요. あ행부터 한 행씩 늘어나고, 목표 타수와 정확도를 넘기면 다음 단계가 열려요. 가상 키보드에 칠 키와 손가락이 표시돼요.' },
+    { v: 'word', ico: '語', t: '낱말 연습', s: 'JLPT 낱말과 뜻', d: 'JLPT N3·N2·N1 낱말(급마다 500개), 기초 낱말 100개, 내 단어장 낱말을 하나씩 한자까지 변환해서 쳐요. 다 치면 뜻을 한국어로 입력해요. 틀린 낱말은 단어장에 들어가 복습 일정이 잡혀요.' },
+    { v: 'practice', ico: '文', t: '짧은 글 연습', s: '문장 치고 뜻 쓰기', d: '짧은 문장을 한자 포함 원문 기준으로 쳐요. 틀린 글자만 짚어 주고, 다 치면 뜻을 입력해요. 모르는 단어는 마우스를 올려 단어장에 저장해요. 틀리면 오답DB에 쌓여요.' },
+    { v: 'long', ico: '書', t: '긴 글 연습', s: '문학 작품, 내 글', d: '일본 문학 작품(저작권 만료)이나 직접 붙여 넣은 글을 문단별로 쳐요. 실시간으로 타수와 정확도를 보여주고, 다 치면 번역을 적어 보거나 AI 번역·해설을 볼 수 있어요.' },
+    { v: 'game', ico: '遊', t: '놀이', s: '소나기, 보물 캐기', d: '단어 소나기(떨어지는 낱말 치기)와 보물 캐기(바위 낱말을 쳐서 보석 캐기). JLPT 급수 낱말(기본)이나 기초 낱말, 내 단어장 낱말로 놀아요. 놓친 낱말은 단어장에 넣을 수 있어요.' },
+    { v: 'settings', ico: '設', t: '환경 설정', s: '목표, 소리, 계정', d: '채점 기준, 후리가나, 목표 타수·정확도, 하루 목표, 1회 연습 개수, AI 도우미, 기록 백업을 설정해요.' },
+    { v: 'end', ico: '終', t: '끝', s: '', d: '오늘 연습을 마쳐요.' }
   ];
   var EXTRA = [
     { v: 'write', t: '쓰기', d: '한국어 뜻만 보고 일본어 원문을 한자까지 써요.' },
@@ -534,14 +561,25 @@
     { v: 'sentences', t: '내 문장·단어', d: '문장을 추가·수정하고(AI 자동 채우기), 단어장과 단어 퀴즈를 써요.' },
     { v: 'help', t: '입력 방법', d: '윈도우에서 일본어 입력기를 켜고 한자로 바꾸는 방법이에요.' }
   ];
+  // 폰 처음 화면 맨 위: 오늘 목표, 이어하기, 복습 (넓은 화면에서는 숨긴다)
+  function todayHtml(dn, wn) {
+    var n = todayCount(), goal = S.settings.goal, last = lastMode();
+    var main = last ? { v: last.v, t: '이어하기 · ' + last.t } : { v: 'kana', t: '자리 연습부터 시작' };
+    return '<div class="mtoday"><div class="mt-row"><span>오늘 연습</span><b>' + n + ' / ' + goal + '문장</b></div>' +
+      '<div class="mt-bar"><i style="width:' + Math.min(100, Math.round(n / Math.max(1, goal) * 100)) + '%"></i></div>' +
+      '<button class="btn primary" data-go="' + main.v + '">' + esc(main.t) + '</button>' +
+      (dn || wn ? '<div class="mt-sub">' + (dn ? '<button class="btn" data-go="due">오늘 복습 <b>' + dn + '</b></button>' : '') +
+        (wn ? '<button class="btn" data-go="review">오답 복습 <b>' + wn + '</b></button>' : '') + '</div>' : '') + '</div>';
+  }
   function renderMenu() {
     var ks = S.kana || {}, stg = (window.JP_DATA && JP_DATA.KANA_STAGES[ks.stage || 0]) || { name: '-' };
     var wn = wrongCount(), dn = dueCount();
     view.innerHTML = '<div class="menu-head"><div class="mh-sub">日本語 학습용</div><div class="mh-title">일본어 타자 연습</div></div>' +
       '<div class="board statusline">나 · 자리 연습 단계 : ' + ((ks.stage || 0) + 1) + ' (' + esc(stg.name) + ') · 오늘 ' + todayCount() + ' / ' + S.settings.goal + '문장 · 채점 : ' + (S.settings.grade === 'kanji' ? '한자 포함 원문' : '가나') + '</div>' +
+      todayHtml(dn, wn) +
       '<div class="menu-body"><ul class="mlist" role="menu">' +
       MENU.map(function (m, i) {
-        return '<li><button class="mitem" role="menuitem" data-i="' + i + '" data-go="' + m.v + '"><span class="ico" aria-hidden="true">' + m.ico + '</span>' + esc(m.t) + '<span class="ln"></span></button></li>';
+        return '<li class="mi-' + m.v + '"><button class="mitem" role="menuitem" data-i="' + i + '" data-go="' + m.v + '"><span class="ico" aria-hidden="true">' + m.ico + '</span>' + esc(m.t) + '<span class="ln"></span><span class="ms">' + esc(m.s) + '</span></button></li>';
       }).join('') + '</ul>' +
       '<div><div class="mdesc" id="mdesc" aria-live="polite"></div>' +
       '<div class="mextra"><div class="cap">나만의 학습</div><div class="mgrid">' +
@@ -1398,30 +1436,28 @@
   var GUEST_LS = 'jp-typing-guest';
   function gateNeeded() { return !!(window.Cloud && Cloud.configured() && !hasSample()); }
   function hideGate() { var g = document.getElementById('gate'); if (g) g.remove(); }
-  function showGate(loading) {
+  function showGate() {
     hideGate();
-    var tt = $('#tt'), g = document.createElement('div');
+    var g = document.createElement('div');
     g.id = 'gate';
-    g.style.cssText = 'position:absolute;inset:0;z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;background:' + getComputedStyle(tt).backgroundColor;
-    var head = '<div class="menu-head"><div class="mh-sub">日本語 학습용</div><div class="mh-title">일본어 타자 연습</div></div>';
-    var body = '<p class="hint" style="text-align:center;max-width:420px;margin:0">구글 계정으로 로그인하면 여러 기기에서 같은 기록을 보고, 설정 없이 AI를 쓸 수 있어요.</p>' +
-        '<div style="display:flex;flex-direction:column;gap:10px;width:260px;margin-top:6px"><button class="btn primary" id="gIn">구글로 로그인</button><button class="btn" id="gGuest">게스트로 시작</button></div>' +
-        '<p class="hint" id="gMsg" role="status" style="text-align:center;margin:0">게스트는 이 기기에만 기록이 남아요.</p>';
-    g.innerHTML = head + body;
-    tt.appendChild(g);
+    g.innerHTML = '<div class="menu-head"><div class="mh-sub">日本語 학습용</div><div class="mh-title">일본어 타자 연습</div></div>' +
+      '<p class="hint">구글 계정으로 로그인하면 여러 기기에서 같은 기록을 보고, 설정 없이 AI를 쓸 수 있어요.</p>' +
+      '<div class="gate-btns"><button class="btn primary" id="gateIn">구글로 로그인</button><button class="btn" id="gateGuest">게스트로 시작</button></div>' +
+      '<p class="hint" id="gateMsg" role="status">게스트는 이 기기에만 기록이 남아요.</p>';
+    $('#tt').appendChild(g);
     // 연결이 느리거나 막힌 기기(인앱 브라우저 등)에서도 버튼은 바로 보이고, 게스트는 항상 쓸 수 있다
-    $('#gIn').onclick = function () {
-      $('#gMsg').textContent = '로그인 창을 열었어요…';
-      var slow = setTimeout(function () { var m = $('#gMsg'); if (m) m.textContent = '연결이 느리거나 막혀 있어요. 게스트로 시작하거나 잠시 뒤 다시 눌러 주세요.'; }, 8000);
+    $('#gateIn').onclick = function () {
+      $('#gateMsg').textContent = '로그인 창을 열었어요…';
+      var slow = setTimeout(function () { var m = $('#gateMsg'); if (m) m.textContent = '연결이 느리거나 막혀 있어요. 게스트로 시작하거나 잠시 뒤 다시 눌러 주세요.'; }, 8000);
       Cloud.signIn().then(function () { clearTimeout(slow); hideGate(); toast('로그인했어요. 기록을 맞추는 중이에요.'); },
-        function (e) { clearTimeout(slow); var m = $('#gMsg'); if (m) m.textContent = (e && e.message) || '로그인하지 못했어요. 게스트로 시작할 수 있어요.'; });
+        function (e) { clearTimeout(slow); var m = $('#gateMsg'); if (m) m.textContent = (e && e.message) || '로그인하지 못했어요. 게스트로 시작할 수 있어요.'; });
     };
-    $('#gGuest').onclick = function () { try { localStorage.setItem(GUEST_LS, '1'); } catch (e) { } hideGate(); };
+    $('#gateGuest').onclick = function () { try { localStorage.setItem(GUEST_LS, '1'); } catch (e) { } hideGate(); };
   }
   function startGate() {
     if (!gateNeeded()) return;
     try { if (localStorage.getItem(GUEST_LS) === '1') { Cloud.init(); return; } } catch (e) { }
-    showGate(false);
+    showGate();
     // 이미 로그인돼 있으면 확인이 끝난 뒤 바로 닫는다. 확인이 끝나지 않아도 버튼으로 진행할 수 있다.
     Cloud.whenReady().then(function () { if (Cloud.signedIn()) hideGate(); });
   }
@@ -1432,7 +1468,7 @@
       Cloud.signIn().then(function () { renderSettings(); toast('로그인했어요. 기록을 맞추는 중이에요.'); },
         function (e) { m.textContent = (e && e.message) || '로그인하지 못했어요.'; });
     };
-    if (o) o.onclick = function () { Cloud.signOut().then(function () { try { localStorage.removeItem(GUEST_LS); } catch (e) { } renderSettings(); toast('로그아웃했어요.'); showGate(false); }); };
+    if (o) o.onclick = function () { Cloud.signOut().then(function () { try { localStorage.removeItem(GUEST_LS); } catch (e) { } renderSettings(); toast('로그아웃했어요.'); showGate(); }); };
   }
   function aiKeyCardHtml() {
     if (hasSample() || (window.Cloud && Cloud.signedIn())) return '';   // 아티팩트·로그인 상태에서는 연결이 필요 없다
@@ -2334,6 +2370,7 @@
   $('#bgmBtn').onclick = function () { S.settings.bgm = !bgmOn(); save(); bgmToggleBtn(); if (bgmOn()) bgmStart(); else bgmStop(); };
   bgmToggleBtn();
   fit();
+  try { if (inSub()) history.replaceState(null, ''); } catch (e) { }
   go('menu');
   checkHash();
   window.addEventListener('hashchange', checkHash);
