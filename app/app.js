@@ -42,15 +42,26 @@
   };
   function uid() { return 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
   function mk(t, r, m, tag) { return { id: uid(), text: t, reading: r, meanings: m.split('|'), tags: tag ? [tag] : [], words: parseWords(WORDS[t]) }; }
-  function load() { try { var d = JSON.parse(localStorage.getItem(KEY)); if (d && d.sentences) return d; } catch (e) { } return null; }
-  var S = load() || { sentences: SEED.map(function (x) { return mk.apply(null, x); }), wrong: {}, history: [], settings: { furigana: true, goal: 10 } };
-  S.longTexts = S.longTexts || []; S.longStats = S.longStats || {}; S.wrong = S.wrong || {}; S.history = S.history || []; S.settings = S.settings || { furigana: true, goal: 10 }; S.vocab = S.vocab || [];
-  S.chars = S.chars || {};   // 한자별 기록: { 글자: {seen: 연습 횟수, miss: 틀린 횟수, ok: 틀린 뒤 연속 정답 수, last: 마지막 날짜} }
-  S.srs = S.srs || {};       // 문장 간격 반복: { 문장id: {box: 0~4, due: 'YYYY-MM-DD'} }
-  S.settings.grade = S.settings.grade || 'kanji';   // 'kanji': 한자 포함 원문 기준으로 채점(학습용), 'kana': 가나 기준(타자용)
-  // 이전 버전에서 저장된 샘플 문장에 단어 풀이를 붙여 준다
-  S.sentences.forEach(function (s) { if (!s.words) s.words = parseWords(WORDS[s.text]); });
-  function save() { S.updatedAt = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('저장하지 못했어요 (브라우저 저장소가 막혀 있어요)'); } if (window.Cloud) Cloud.saved(); }
+  // 게스트는 체험용: 기록을 이 탭(sessionStorage)에만 두고, 로그인하면 계정의 기록에 더한다
+  var GUEST_SS = 'jp-typing-guest', GUEST = false;
+  try { GUEST = sessionStorage.getItem(GUEST_SS) === '1'; } catch (e) { }
+  function load() { try { var d = JSON.parse((GUEST ? sessionStorage : localStorage).getItem(KEY)); if (d && d.sentences) return d; } catch (e) { } return null; }
+  function fresh() { return { sentences: SEED.map(function (x) { return mk.apply(null, x); }), wrong: {}, history: [], settings: { furigana: true, goal: 10 } }; }
+  function fill(S) {
+    S.longTexts = S.longTexts || []; S.longStats = S.longStats || {}; S.wrong = S.wrong || {}; S.history = S.history || []; S.settings = S.settings || { furigana: true, goal: 10 }; S.vocab = S.vocab || [];
+    S.chars = S.chars || {};   // 한자별 기록: { 글자: {seen: 연습 횟수, miss: 틀린 횟수, ok: 틀린 뒤 연속 정답 수, last: 마지막 날짜} }
+    S.srs = S.srs || {};       // 문장 간격 반복: { 문장id: {box: 0~4, due: 'YYYY-MM-DD'} }
+    S.settings.grade = S.settings.grade || 'kanji';   // 'kanji': 한자 포함 원문 기준으로 채점(학습용), 'kana': 가나 기준(타자용)
+    // 이전 버전에서 저장된 샘플 문장에 단어 풀이를 붙여 준다
+    S.sentences.forEach(function (s) { if (!s.words) s.words = parseWords(WORDS[s.text]); });
+    return S;
+  }
+  var S = fill(load() || fresh());
+  function save() {
+    if (document.getElementById('gate')) return;   // 시작 화면에서는 아직 누구의 기록인지 모르므로 저장하지 않는다
+    S.updatedAt = Date.now(); try { (GUEST ? sessionStorage : localStorage).setItem(KEY, JSON.stringify(S)); } catch (e) { toast('저장하지 못했어요 (브라우저 저장소가 막혀 있어요)'); }
+    if (window.Cloud) Cloud.saved();
+  }
   function toast(m) {
     var t = document.createElement('div'); t.className = 'toast'; t.textContent = m; document.body.appendChild(t);
     setTimeout(function () { t.remove(); }, 2400);
@@ -71,100 +82,17 @@
   function dayKey(d) { d = d || new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
   /* ---------- AI (아티팩트의 sample 기능. 가장 저렴한 'quick' 등급만 사용) ---------- */
   var AI = null;
-  /* AI 연결. 아티팩트 안에서는 window.claude(sample)를 쓴다.
-     그 밖(GitHub Pages 등)에서는 설정 링크(#setup=...)로 받은 키를 이 브라우저에만 저장해 두고,
-     학교 API(BAZE, Claude Haiku 5.5) → Gemini Flash-Lite → Anthropic 순서로 부른다. 앞의 것이 막히면 다음으로 넘어간다.
-     키는 코드·저장소·백업 코드 어디에도 들어가지 않는다. 사용자에게는 키 입력 칸을 보여 주지 않는다. */
-  var AI_LS = 'jp-typing-ai', USE_LS = 'jp-typing-ai-use', OLD_KEY_LS = 'jp-typing-apikey', AI_CAP = 300;
-  var PROV = {
-    school: { name: '학교 API', model: 'claude-haiku-5-5', url: 'https://factchat-cloud.mindlogic.ai/v1/gateway/claude/v1/messages/' },
-    gemini: { name: 'Gemini', model: 'gemini-flash-lite-latest' },
-    claude: { name: 'Anthropic', model: 'claude-haiku-5-5', url: 'https://api.anthropic.com/v1/messages' }
-  };
-  function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
-  function lsSet(k, v) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { } }
+  /* 아티팩트 안에서는 window.claude(sample)를, 그 밖에서는 구글 로그인한 사용자만 서버(Cloud.ai)를 거쳐 쓴다.
+     API 키는 서버에만 있다. 예전 버전이 브라우저에 저장해 둔 키와 사용 횟수는 앱을 열 때 지운다. */
+  try { ['jp-typing-ai', 'jp-typing-ai-use', 'jp-typing-apikey', 'jp-typing-guest'].forEach(function (k) { localStorage.removeItem(k); }); sessionStorage.removeItem('jp-pulled'); } catch (e) { }
   function hasSample() { return !!(window.claude && window.claude.use); }
-  function aiCfg() {
-    var c; try { c = JSON.parse(lsGet(AI_LS) || 'null') || {}; } catch (e) { c = {}; }
-    var old = lsGet(OLD_KEY_LS); if (old && !c.claude) c.claude = old;      // 예전 버전에서 넣은 Anthropic 키
-    return c;
-  }
-  function aiOrder() { var c = aiCfg(); return ['school', 'gemini', 'claude'].filter(function (k) { return !!c[k]; }); }
-  function aiShown() { return hasSample() || !!(window.Cloud && Cloud.signedIn()) || aiOrder().length > 0; }   // 연결이 없으면 AI 버튼을 숨긴다
+  function aiShown() { return hasSample() || !!(window.Cloud && Cloud.signedIn()); }   // 쓸 수 없으면 AI 버튼을 숨긴다
   function aiAuto() { return aiShown() && S.settings.ai !== false; }      // 기본은 자동. 환경 설정에서 끌 수 있다
   function aiGet() { if (!AI) AI = Promise.resolve(window.claude.use('sample')).then(function (s) { return s || null; }, function () { return null; }); return AI; }
-  // 오늘 쓴 횟수와, 오늘 하루 건너뛸 연결(크레딧·하루 한도 소진)
-  function aiUse() {
-    var u; try { u = JSON.parse(lsGet(USE_LS) || 'null'); } catch (e) { u = null; }
-    if (!u || u.day !== dayKey()) u = { day: dayKey(), n: 0, skip: {} };
-    return u;
-  }
-  function aiUseSave(u) { lsSet(USE_LS, JSON.stringify(u)); }
-  function aiCap() { var c = aiCfg().cap; return c > 0 ? c : AI_CAP; }
-  // 설정 링크: #setup=<base64url JSON {s: 학교 키, g: Gemini 키, c: Anthropic 키, cap: 하루 횟수}>, #setup=off 는 연결 끊기
-  function b64url(s) { return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
-  function unb64url(s) { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; return atob(s); }
-  function setupLink(o) {
-    var j = {}; if (o.s) j.s = o.s; if (o.g) j.g = o.g; if (o.c) j.c = o.c; if (o.cap) j.cap = o.cap;
-    return location.href.split('#')[0] + '#setup=' + b64url(JSON.stringify(j));
-  }
-  function readSetupHash() {
-    var m = /[#&]setup=([^&]+)/.exec(location.hash || ''); if (!m) return '';
-    var msg;
-    if (m[1] === 'off') { lsSet(AI_LS, null); lsSet(OLD_KEY_LS, null); msg = 'AI 연결을 끊었어요.'; }
-    else {
-      try {
-        var j = JSON.parse(unb64url(m[1])), c = {};
-        ['s', 'g', 'c'].forEach(function (k, i) { if (typeof j[k] === 'string' && j[k].trim()) c[['school', 'gemini', 'claude'][i]] = j[k].trim(); });
-        if (j.cap > 0) c.cap = Math.min(5000, Math.round(j.cap));
-        if (!c.school && !c.gemini && !c.claude) throw 0;
-        lsSet(AI_LS, JSON.stringify(c)); lsSet(OLD_KEY_LS, null);
-        msg = 'AI를 연결했어요: ' + aiOrder().map(function (k) { return PROV[k].name; }).join(' → ');
-      } catch (e) { msg = '설정 링크가 올바르지 않아요. 링크를 다시 받아 주세요.'; }
-    }
-    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { location.hash = ''; }   // 키를 주소창에 남기지 않는다
-    return msg;
-  }
   function jsonOut(t, json) {
     if (!json) return t;
     var a = t.search(/[\[{]/), z = Math.max(t.lastIndexOf('}'), t.lastIndexOf(']'));
     try { return JSON.parse(t.slice(a, z + 1)); } catch (e) { throw { message: 'AI 답을 읽지 못했어요. 다시 시도해 보세요.', stop: true }; }
-  }
-  function jsonAsk(prompt, json) { return json ? prompt + '\n\n답은 JSON 하나만 출력하라. 코드 블록(```)이나 설명 문장을 붙이지 마라.' : prompt; }
-  // 오류 → {message, day: 오늘은 이 연결을 건너뛴다, stop: 다음 연결로 넘기지 않는다}
-  function provErr(p, status, m) {
-    var credit = /credit|크레딧|잔액|balance|insufficient|quota|exhaust|billing/i.test(m);
-    if (status === 401) return { message: PROV[p].name + ' 키가 맞지 않아요. 설정 링크를 다시 받아 주세요.' };
-    if (status === 402 || (credit && status !== 429)) return { message: PROV[p].name + ' 크레딧이 떨어졌어요.', day: true };
-    if (status === 429) return { message: '요청이 너무 많아요. 잠시 뒤에 다시 시도하세요.', code: 'rate_limited', day: /per.?day|daily|PerDay/i.test(m) };
-    return { message: PROV[p].name + ' 호출에 실패했어요 (' + status + ') ' + String(m).slice(0, 120) };
-  }
-  function anthropicCall(p, key, prompt, json) {
-    var h = { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': p === 'claude' ? '2026-10-21' : '2023-06-01' };
-    if (p === 'claude') h['anthropic-dangerous-direct-browser-access'] = 'true';
-    return fetch(PROV[p].url, { method: 'POST', headers: h,
-      body: JSON.stringify({ model: PROV[p].model, max_tokens: 16000, output_config: { effort: 'low' }, messages: [{ role: 'user', content: jsonAsk(prompt, json) }] })
-    }).then(function (r) {
-      return r.json().catch(function () { return {}; }).then(function (d) {
-        if (!r.ok) throw provErr(p, r.status, (d.error && d.error.message) || (d.detail && d.detail.message) || (typeof d.detail === 'string' ? d.detail : '') || JSON.stringify(d).slice(0, 200));
-        if (d.stop_reason === 'refusal') throw { message: 'AI가 이 요청에 답하지 않았어요.', stop: true };
-        return jsonOut((d.content || []).filter(function (b) { return b.type === 'text'; }).map(function (b) { return b.text; }).join(''), json);
-      });
-    });
-  }
-  function geminiCall(key, prompt, json) {
-    var cfg = { maxOutputTokens: 8192 }; if (json) cfg.responseMimeType = 'application/json';
-    return fetch('https://generativelanguage.googleapis.com/v1beta/models/' + PROV.gemini.model + ':generateContent', {
-      method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
-      body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: jsonAsk(prompt, json) }] }], generationConfig: cfg })
-    }).then(function (r) {
-      return r.json().catch(function () { return {}; }).then(function (d) {
-        if (!r.ok) { var m = (d.error && d.error.message) || ''; throw provErr('gemini', r.status === 400 && /api key/i.test(m) ? 401 : r.status, m); }
-        var c = (d.candidates || [])[0];
-        if (!c || !c.content) throw { message: 'AI가 이 요청에 답하지 않았어요.', stop: true };
-        return jsonOut((c.content.parts || []).map(function (x) { return x.text || ''; }).join(''), json);
-      });
-    });
   }
   function aiCall(prompt, json) {
     if (hasSample()) return aiGet().then(function (s) {
@@ -173,23 +101,7 @@
       return json ? s.json(prompt, o) : s(prompt, o).then(function (r) { return r.text; });
     });
     if (window.Cloud && Cloud.signedIn()) return Cloud.ai(prompt, json).then(function (t) { return jsonOut(t, json); });
-    var cfg = aiCfg(), u = aiUse(), list = aiOrder().filter(function (p) { return !u.skip[p]; });
-    if (!aiOrder().length) return Promise.reject({ message: 'AI가 연결되지 않았어요. 받은 설정 링크를 이 브라우저에서 한 번 열어 주세요.' });
-    if (u.n >= aiCap()) return Promise.reject({ message: '오늘 AI 사용량(' + aiCap() + '번)을 다 썼어요. 내일 다시 쓸 수 있어요.' });
-    if (!list.length) return Promise.reject({ message: '오늘은 연결된 AI의 크레딧·한도를 모두 썼어요. 내일 다시 쓸 수 있어요.' });
-    u.n++; aiUseSave(u);
-    var last = null;
-    function next(i) {
-      if (i >= list.length) return Promise.reject(last || { message: 'AI 호출에 실패했어요.' });
-      var p = list[i], run = p === 'gemini' ? geminiCall(cfg.gemini, prompt, json) : anthropicCall(p, cfg[p], prompt, json);
-      return run.catch(function (e) {
-        if (!e || !e.message) e = { message: '인터넷 연결을 확인해 주세요.' };   // fetch 실패(오프라인·차단)
-        if (e.stop) throw e;
-        if (e.day) { var v = aiUse(); v.skip[p] = 1; aiUseSave(v); }
-        last = e; return next(i + 1);
-      });
-    }
-    return next(0);
+    return Promise.reject({ message: '구글로 로그인하면 AI를 쓸 수 있어요.' });
   }
   function aiErr(e) {
     var c = e && e.code;
@@ -505,6 +417,13 @@
   function closePop() { var p = $('#tt .pop-back'); if (p) p.remove(); }
   function showPop(title, bodyHtml, buttons) {
     closePop();
+    if (GUEST && gateNeeded() && /결과/.test(title)) {
+      bodyHtml += '<p class="hint" style="text-align:center">체험 중이라 기록이 저장되지 않아요.</p>';
+      buttons = buttons.concat({ t: '로그인하고 저장', f: function () {
+        Cloud.signIn().then(function () { toast('로그인했어요. 기록을 계정에 저장해요.'); }, function (e) { toast((e && e.message) || '로그인하지 못했어요.'); });
+        return false;
+      } });
+    }
     var d = document.createElement('div'); d.className = 'pop-back';
     d.innerHTML = '<div class="pop" role="dialog" aria-modal="true" aria-label="' + esc(title) + '"><div class="ph">' + esc(title) + '</div>' + bodyHtml +
       '<div class="row">' + buttons.map(function (b, i) { return '<button class="btn' + (i === 0 ? ' primary' : '') + '" data-pb="' + i + '">' + esc(b.t) + '</button>'; }).join('') + '</div></div>';
@@ -516,13 +435,14 @@
   function updateBadges() { var wb = $('#wrongBadge'), n = wrongCount(); wb.textContent = n; wb.hidden = !n; updateDueBadge(); }
   // 폰의 뒤로 가기: 연습 화면에서 누르면 사이트를 나가지 않고 처음 화면으로 간다
   function inSub() { return !!(history.state && history.state.sub); }
+  var backing = false;
   function trackBack(v) {
     try {
-      if (v === 'menu') { if (inSub()) history.back(); }
+      if (v === 'menu') { if (inSub() && !backing) { backing = true; history.back(); } }   // back은 조금 뒤에 끝나므로 겹쳐 부르지 않는다
       else if (NARROW && !inSub()) history.pushState({ sub: 1 }, '');
     } catch (e) { }
   }
-  window.addEventListener('popstate', function () { if (!inSub() && current !== 'menu') go('menu'); });
+  window.addEventListener('popstate', function () { backing = false; if (!inSub() && current !== 'menu') go('menu'); });
   // 이어하기: 마지막으로 연 연습(이 기기에만 기억)
   var LAST_LS = 'jp-typing-last';
   function lastMode() { var v = null; try { v = localStorage.getItem(LAST_LS); } catch (e) { } return MENU.filter(function (m) { return m.v === v; })[0]; }
@@ -560,7 +480,7 @@
     { v: 'practice', ico: '文', t: '짧은 글 연습', s: '문장 치고 뜻 쓰기', d: '짧은 문장을 한자 포함 원문 기준으로 쳐요. 틀린 글자만 짚어 주고, 다 치면 뜻을 입력해요. 모르는 단어는 마우스를 올려 단어장에 저장해요. 틀리면 오답DB에 쌓여요.' },
     { v: 'long', ico: '書', t: '긴 글 연습', s: '문학 작품, 내 글', d: '일본 문학 작품(저작권 만료)이나 직접 붙여 넣은 글을 문단별로 쳐요. 실시간으로 타수와 정확도를 보여주고, 다 치면 번역을 적어 보거나 AI 번역·해설을 볼 수 있어요.' },
     { v: 'game', ico: '遊', t: '놀이', s: '소나기, 보물 캐기', d: '단어 소나기(떨어지는 낱말 치기)와 보물 캐기(바위 낱말을 쳐서 보석 캐기). JLPT 급수 낱말(기본)이나 기초 낱말, 내 단어장 낱말로 놀아요. 놓친 낱말은 단어장에 넣을 수 있어요.' },
-    { v: 'settings', ico: '設', t: '환경 설정', s: '목표, 소리, 계정', d: '채점 기준, 후리가나, 목표 타수·정확도, 하루 목표, 1회 연습 개수, AI 도우미, 기록 백업을 설정해요.' },
+    { v: 'settings', ico: '設', t: '환경 설정', s: '목표, 소리, 계정', d: '계정, 채점 기준, 목표 타수·정확도, 하루 목표, 1회 연습 개수, 소리, AI, 기록 백업을 설정해요.' },
     { v: 'end', ico: '終', t: '끝', s: '', d: '오늘 연습을 마쳐요.' }
   ];
   var EXTRA = [
@@ -783,7 +703,6 @@
     view.innerHTML =
       '<div class="prac"><div class="ptop"><div class="wp"><div class="lab2">현재 연습</div>' + left +
       (write ? '<span>뜻 → 일본어 (한자 기준)</span>' :
-        '<select id="gradeSel" aria-label="채점 기준"><option value="kanji"' + (S.settings.grade === 'kanji' ? ' selected' : '') + '>한자까지 채점</option><option value="kana"' + (S.settings.grade === 'kana' ? ' selected' : '') + '>가나로 채점</option></select>' +
         '<label><input type="checkbox" id="furi"' + (S.settings.furigana ? ' checked' : '') + '> 후리가나 보이기</label>') + '</div>' +
       '<div class="board"><div class="bars">' +
       '<span class="lab">진행도</span><div class="bar2"><i id="bdProg"></i></div><span id="bdProgT"></span>' +
@@ -832,7 +751,6 @@
       $('#giveUpW').onclick = function () { if (P.phase === 'type') finishWrite([], base([]), true); };
     } else {
       $('#furi').onchange = function () { S.settings.furigana = this.checked; save(); updateTarget(); updateReadLine(); inp.focus(); };
-      $('#gradeSel').onchange = function () { S.settings.grade = this.value; save(); P.i = Math.max(0, P.i - 1); nextSentence(); };
     }
     var ts = $('#tagSel'); if (ts) ts.onchange = function () { P.tag = this.value; S.settings.level = P.tag; save(); buildQueue(); nextSentence(); };
     var wg = $('#wgSel'); if (wg) wg.onchange = function () { P.wgroup = this.value; S.settings.wgroup = P.wgroup; save(); startWordSession(); };
@@ -1253,7 +1171,7 @@
       '<tr><td><span class="jp">っ</span> (작은 つ)</td><td>자음을 두 번 입력. 예: <code>kitte</code> → <span class="jp">きって</span></td></tr>' +
       '<tr><td>장음 <span class="jp">ー</span></td><td><kbd>-</kbd> 키</td></tr></tbody></table></div>' +
       '<p class="hint">조합 중(밑줄이 있을 때)에는 앱이 끝내지 않아요. Enter로 확정해야 채점돼요.</p>' +
-      '<p class="hint">타자 연습처럼 가나로만 연습하려면 연습 화면 위쪽의 <b>채점: 가나(타자 연습)</b>으로 바꾸세요. 이때는 일본어 IME 없이 영문 상태에서 로마자로 쳐도 돼요. 폰은 일본어 키보드(플릭)를 쓰면 돼요.</p>' +
+      '<p class="hint">타자 연습처럼 가나로만 연습하려면 환경 설정의 <b>채점 기준</b>을 <b>가나로 채점</b>으로 바꾸세요. 이때는 일본어 IME 없이 영문 상태에서 로마자로 쳐도 돼요. 폰은 일본어 키보드(플릭)를 쓰면 돼요.</p>' +
       '<div class="row" style="margin-top:12px"><button class="btn primary" data-go="practice">짧은 글 연습하러 가기</button><button class="btn" data-go="menu">처음 화면</button></div></div>' +
       '<div class="card help" style="margin-top:12px"><h2>자료 출처</h2>' +
       '<p>JLPT 급수 낱말: Contains data from <a href="https://github.com/evanclan/OpenJLPT" target="_blank" rel="noopener">OpenJLPT</a> ' +
@@ -1446,26 +1364,37 @@
     return h + '</div>';
   }
 
+  function gateNeeded() { return !!(window.Cloud && Cloud.configured() && !hasSample()); }
   function accountCardHtml() {
-    if (!window.Cloud || !Cloud.configured() || hasSample()) return '';
-    return '<div class="card" style="margin-top:16px"><h2>계정 · 기기 동기화</h2>' +
+    if (!gateNeeded()) return '';
+    return '<div class="card"><h2>계정</h2>' +
       (Cloud.signedIn()
-        ? '<p>로그인됨: <b>' + esc(Cloud.email()) + '</b></p><p class="hint">학습 기록과 단어장이 로그인한 기기끼리 자동으로 맞춰져요. AI도 이 계정으로 바로 쓸 수 있어요.</p><div class="row"><button class="btn sm" id="acOut">로그아웃</button></div>'
-        : '<p class="hint">구글 계정으로 로그인하면 여러 기기에서 같은 기록을 보고, 설정 링크 없이 AI를 쓸 수 있어요.</p><div class="row"><button class="btn sm primary" id="acIn">구글로 로그인</button></div>') +
+        ? '<p>로그인됨: <b>' + esc(Cloud.email()) + '</b></p><p class="hint">학습 기록과 단어장이 로그인한 기기끼리 자동으로 맞춰져요. 로그아웃하면 이 기기의 사본은 지워지고, 계정에는 그대로 남아요.</p><div class="row"><button class="btn sm" id="acOut">로그아웃</button></div>'
+        : '<p class="hint">' + (GUEST ? '지금은 체험 중이라 기록이 저장되지 않아요. 로그인하면 지금까지 연습한 기록도 계정에 더해져요.' : '구글 계정으로 로그인하면 여러 기기에서 같은 기록을 보고, AI를 쓸 수 있어요.') + '</p><div class="row"><button class="btn sm primary" id="acIn">구글로 로그인</button></div>') +
       '<p class="hint" id="acMsg" role="status"></p></div>';
   }
-  // 시작 화면: 구글 로그인 또는 게스트. 게스트 선택은 기기에 기억해서 다시 묻지 않는다.
-  var GUEST_LS = 'jp-typing-guest';
-  function gateNeeded() { return !!(window.Cloud && Cloud.configured() && !hasSample()); }
+  // 다른 기록으로 바꾼다(다른 기기와 맞춘 뒤, 게스트 시작, 로그아웃). 연습 중이면 화면은 그대로 두고 이어서 친다.
+  function useState(d) {
+    S = fill(d || fresh());
+    if (P && P.cur) {
+      var same = function (c) { return c && !c.isWord && byId(c.id) || c; };
+      P.cur = same(P.cur); P.queue = P.queue.map(same);
+    }
+    updateBadges(); sfxToggle(); bgmToggleBtn(); if (!bgmOn()) bgmStop(); else bgmSetVol();
+    var typing = view.contains(document.activeElement) && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
+    if (/^(menu|stats|due|settings|vocab|sentences)$/.test(current) && !typing && !document.querySelector('.pop-back')) go(current);
+  }
+  // 시작 화면: 구글 로그인 또는 게스트(체험)
   function hideGate() { var g = document.getElementById('gate'); if (g) g.remove(); }
   function showGate() {
     hideGate();
-    var g = document.createElement('div');
+    var g = document.createElement('div'), old = null;
+    try { old = localStorage.getItem(KEY); } catch (e) { }
     g.id = 'gate';
     g.innerHTML = '<div class="menu-head"><div class="mh-sub">日本語 학습용</div><div class="mh-title">일본어 타자 연습</div></div>' +
-      '<p class="hint">구글 계정으로 로그인하면 여러 기기에서 같은 기록을 보고, 설정 없이 AI를 쓸 수 있어요.</p>' +
+      '<p class="hint">구글 계정으로 로그인하면 여러 기기에서 같은 기록을 보고, AI를 쓸 수 있어요.' + (old ? '<br>이 기기에 있던 기록은 로그인하면 계정에 합쳐져요.' : '') + '</p>' +
       '<div class="gate-btns"><button class="btn primary" id="gateIn">구글로 로그인</button><button class="btn" id="gateGuest">게스트로 시작</button></div>' +
-      '<p class="hint" id="gateMsg" role="status">게스트는 이 기기에만 기록이 남아요.</p>';
+      '<p class="hint" id="gateMsg" role="status">게스트는 체험용이라 기록이 저장되지 않아요.</p>';
     $('#tt').appendChild(g);
     // 연결이 느리거나 막힌 기기(인앱 브라우저 등)에서도 버튼은 바로 보이고, 게스트는 항상 쓸 수 있다
     $('#gateIn').onclick = function () {
@@ -1474,78 +1403,57 @@
       Cloud.signIn().then(function () { clearTimeout(slow); hideGate(); toast('로그인했어요. 기록을 맞추는 중이에요.'); },
         function (e) { clearTimeout(slow); var m = $('#gateMsg'); if (m) m.textContent = (e && e.message) || '로그인하지 못했어요. 게스트로 시작할 수 있어요.'; });
     };
-    $('#gateGuest').onclick = function () { try { localStorage.setItem(GUEST_LS, '1'); } catch (e) { } hideGate(); };
+    // 이 기기에 남아 있던 기록은 건드리지 않고(나중에 로그인하면 합친다) 빈 기록으로 시작한다
+    $('#gateGuest').onclick = function () { GUEST = true; try { sessionStorage.setItem(GUEST_SS, '1'); } catch (e) { } hideGate(); useState(load()); };
   }
   function startGate() {
     if (!gateNeeded()) return;
-    try { if (localStorage.getItem(GUEST_LS) === '1') { Cloud.init(); return; } } catch (e) { }
-    showGate();
-    // 이미 로그인돼 있으면 확인이 끝난 뒤 바로 닫는다. 확인이 끝나지 않아도 버튼으로 진행할 수 있다.
-    Cloud.whenReady().then(function () { if (Cloud.signedIn()) hideGate(); });
+    Cloud.bind({
+      apply: useState,
+      signedIn: function () {
+        var gated = !!document.getElementById('gate');
+        hideGate();
+        if (!GUEST) { if (gated) useState(load()); return; }   // 로그인이 풀려 비워 둔 화면이면 이 기기의 기록부터 다시 읽는다
+        var mine = S, old = null;
+        GUEST = false;
+        try { sessionStorage.removeItem(GUEST_SS); sessionStorage.removeItem(KEY); } catch (e) { }
+        old = load();
+        var d = mine.updatedAt ? Merge.merge(mine, old, null) : old;
+        if (d) try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) { }
+        useState(d);
+      },
+      signedOut: function () { closePop(); go('menu'); showGate(); useState(null); }
+    });
+    Cloud.init();
+    if (GUEST) return;
+    // 로그인해 쓰던 기기는 확인하는 동안 바로 쓸 수 있고, 인터넷이 없어도 기기 사본으로 연습한다
+    if (!Cloud.linked()) { showGate(); return; }
+    Cloud.whenReady().then(function () { if (!Cloud.signedIn() && !Cloud.failed()) showGate(); });
   }
+  // 같은 계정으로 탭을 여러 개 열었을 때: 다른 탭이 저장한 기록을 따라간다
+  window.addEventListener('storage', function (e) {
+    if (e.key !== KEY || !e.newValue || GUEST || document.getElementById('gate')) return;
+    try { var d = JSON.parse(e.newValue); if (d && d.sentences) useState(d); } catch (x) { }
+  });
   function bindAccount() {
-    var i = $('#acIn'), o = $('#acOut'), m = $('#acMsg');
+    var i = $('#acIn'), o = $('#acOut');
+    function say(t) { var m = $('#acMsg'); if (m) m.textContent = t; }
     if (i) i.onclick = function () {
-      m.textContent = '로그인 창을 열었어요…';
-      Cloud.signIn().then(function () { renderSettings(); toast('로그인했어요. 기록을 맞추는 중이에요.'); },
-        function (e) { m.textContent = (e && e.message) || '로그인하지 못했어요.'; });
+      say('로그인 창을 열었어요…');
+      Cloud.signIn().then(function () { if (current === 'settings') renderSettings(); toast('로그인했어요. 기록을 맞추는 중이에요.'); },
+        function (e) { say((e && e.message) || '로그인하지 못했어요.'); });
     };
-    if (o) o.onclick = function () { Cloud.signOut().then(function () { try { localStorage.removeItem(GUEST_LS); } catch (e) { } renderSettings(); toast('로그아웃했어요.'); showGate(); }); };
-  }
-  function aiKeyCardHtml() {
-    if (hasSample() || (window.Cloud && Cloud.signedIn())) return '';   // 아티팩트·로그인 상태에서는 연결이 필요 없다
-    var order = aiOrder(), u = aiUse();
-    if (!order.length) return '<div class="card" style="margin-top:16px"><h2>AI 연결</h2>' +
-      '<p class="hint">AI가 아직 연결되지 않았어요. 받은 <b>설정 링크</b>를 이 브라우저에서 한 번 열면 AI 기능이 켜져요.</p></div>';
-    var skipped = order.filter(function (p) { return u.skip[p]; });
-    return '<div class="card" style="margin-top:16px"><h2>AI 연결</h2>' +
-      '<p>연결됨: <b>' + order.map(function (p) { return PROV[p].name; }).join(' → ') + '</b></p>' +
-      '<p class="hint">앞의 것이 크레딧이 떨어지거나 막히면 다음 것으로 넘어가요. 오늘 ' + u.n + ' / ' + aiCap() + '번 썼어요.' +
-      (skipped.length ? ' 오늘은 ' + skipped.map(function (p) { return PROV[p].name; }).join(', ') + ' 한도가 끝나 건너뛰어요.' : '') + '</p>' +
-      '<div class="row"><button class="btn sm" id="keyTest">연결 확인</button> <button class="btn sm" id="keyDel">연결 끊기</button></div>' +
-      '<p class="hint" id="keyMsg" role="status"></p></div>';
-  }
-  function bindAiKey() {
-    var del = $('#keyDel'), ts = $('#keyTest'), msg = $('#keyMsg');
-    if (del) del.onclick = function () {
-      if (!del.dataset.armed) { del.dataset.armed = 1; del.textContent = '정말 끊을까요? 한 번 더 누르세요'; return; }
-      lsSet(AI_LS, null); lsSet(OLD_KEY_LS, null); renderSettings(); toast('AI 연결을 끊었어요. 다시 쓰려면 설정 링크를 열어 주세요.');
+    if (o) o.onclick = function () {
+      o.disabled = true; say('기록을 계정에 올리는 중이에요…');
+      Cloud.signOut().then(function () { try { localStorage.removeItem(LAST_LS); } catch (e) { } toast('로그아웃했어요.'); },
+        function (e) { o.disabled = false; say((e && e.message) || '로그아웃하지 못했어요.'); });
     };
-    if (ts) ts.onclick = function () {
-      ts.disabled = true; msg.textContent = '확인 중…';
-      aiCall('「猫」의 한국어 뜻을 한 낱말로만 답해.').then(function (t) { msg.textContent = '연결됐어요. AI 답: ' + String(t).trim().slice(0, 30); },
-        function (e) { msg.textContent = aiErr(e); }).then(function () { ts.disabled = false; });
-    };
-  }
-  // 설정 링크 만들기: 주소 끝에 #setup-make 를 붙여 열면 나온다(메뉴에는 없다). 키는 이 브라우저 밖으로 나가지 않는다.
-  function setupMaker() {
-    showPop('AI 설정 링크 만들기',
-      '<div style="display:grid;gap:8px;min-width:min(440px,80vw)">' +
-      '<p class="hint">키를 넣으면 친구에게 보낼 링크를 만들어요. 키는 이 화면에서만 쓰이고 어디에도 전송되지 않아요. 링크는 공개된 곳에 올리지 말고 개인 메시지로만 보내 주세요.</p>' +
-      '<label>학교 API 키 (BAZE) <input id="smS" type="password" autocomplete="off" style="width:100%"></label>' +
-      '<label>Gemini API 키 (넘어갈 곳) <input id="smG" type="password" autocomplete="off" style="width:100%"></label>' +
-      '<label>기기 한 대의 하루 최대 횟수 <input id="smCap" type="number" min="10" max="5000" value="' + AI_CAP + '" style="width:100px"></label>' +
-      '<textarea id="smOut" readonly rows="3" style="width:100%" placeholder="여기에 링크가 나와요"></textarea>' +
-      '<p class="hint" id="smMsg" role="status"></p></div>',
-      [{ t: '링크 만들고 복사', f: function () {
-          var s = $('#smS').value.trim(), g = $('#smG').value.trim(), cap = parseInt($('#smCap').value, 10) || AI_CAP;
-          if (!s && !g) { $('#smMsg').textContent = '키를 하나 이상 넣어 주세요.'; return false; }
-          var link = setupLink({ s: s, g: g, cap: cap }); $('#smOut').value = link;
-          (navigator.clipboard ? navigator.clipboard.writeText(link) : Promise.reject()).then(function () { $('#smMsg').textContent = '복사했어요. 이 브라우저에서도 쓰려면 링크를 한 번 열어 주세요.'; },
-            function () { $('#smOut').select(); $('#smMsg').textContent = '링크를 직접 복사해 주세요.'; });
-          return false;
-        } },
-       { t: '닫기', f: function () { } }]);
-  }
-  function checkHash() {
-    if (/#setup-make\b/.test(location.hash)) { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { } setupMaker(); return; }
-    var msg = readSetupHash(); if (msg) { toast(msg); if (current === 'settings') renderSettings(); }
   }
   function aiCardHtml() {
-    if (!aiShown()) return '';
-    return '<div class="card" style="margin-top:16px"><h2>AI 도우미</h2>' +
-      '<label class="row"><input type="checkbox" id="aiAuto"' + (S.settings.ai !== false ? ' checked' : '') + '> 항상 자동으로 쓰기</label>' +
-      '<p class="hint">켜 두면 뜻을 틀렸을 때 같은 뜻인지 자동으로 확인하고, 글자를 틀렸을 때 이유를 자동으로 설명하고, 새 문장의 표기를 적으면 읽기·뜻·단어 풀이를 자동으로 채워요. 끄면 버튼을 눌러서 써요. 가장 저렴한 등급의 AI라 틀릴 수 있어요.</p></div>';
+    if (!aiShown()) return '<div class="card" style="margin-top:16px"><h2>AI</h2><p class="hint">구글로 로그인하면 뜻 확인, 틀린 이유 설명, 문장 자동 채우기를 쓸 수 있어요.</p></div>';
+    return '<div class="card" style="margin-top:16px"><h2>AI</h2>' +
+      '<label class="row"><input type="checkbox" id="aiAuto"' + (S.settings.ai !== false ? ' checked' : '') + '> 자동으로 쓰기</label>' +
+      '<p class="hint">켜 두면 뜻이 맞는지, 글자가 왜 틀렸는지 알아서 알려 주고 새 문장의 읽기·뜻·단어 풀이를 채워요. 끄면 버튼을 눌러서 써요. AI라 틀릴 수 있어요.</p></div>';
   }
   /* ---------- 백업 / 불러오기 (텍스트 복사 방식) ---------- */
   var BK = 'JPTYPING1:';
@@ -1564,22 +1472,9 @@
     return d && Array.isArray(d.sentences) && Array.isArray(d.history) ? d : null;
   }
   function mergeInto(d) {
-    var n = { s: 0, v: 0, h: 0 }, ids = {}, vids = {}, seen = {};
-    S.sentences.forEach(function (s) { ids[s.id] = 1; });
-    d.sentences.forEach(function (s) { if (!ids[s.id]) { S.sentences.push(s); n.s++; } });
-    S.vocab.forEach(function (v) { vids[v.id] = 1; });
-    (d.vocab || []).forEach(function (v) { if (!vids[v.id]) { S.vocab.push(v); n.v++; } });
-    S.history.forEach(function (h) { seen[JSON.stringify(h)] = 1; });
-    d.history.forEach(function (h) { var k = JSON.stringify(h); if (!seen[k]) { S.history.push(h); seen[k] = 1; n.h++; } });
-    S.history.sort(function (a, b) { return a.day < b.day ? -1 : a.day > b.day ? 1 : 0; });
-    Object.keys(d.wrong || {}).forEach(function (k) { if (!S.wrong[k]) S.wrong[k] = d.wrong[k]; });
-    Object.keys(d.srs || {}).forEach(function (k) { var a = S.srs[k], b = d.srs[k]; if (!a || b.due > a.due) S.srs[k] = b; });
-    Object.keys(d.chars || {}).forEach(function (k) { var a = S.chars[k], b = d.chars[k]; if (!a || b.seen > a.seen) S.chars[k] = b; });
-    var lids = {}; S.longTexts.forEach(function (t) { lids[t.id] = 1; });
-    (d.longTexts || []).forEach(function (t) { if (!lids[t.id]) S.longTexts.push(t); });
-    Object.keys(d.longStats || {}).forEach(function (k) { if (!S.longStats[k]) S.longStats[k] = d.longStats[k]; });
-    if (d.kana) { var ks = kanaState(); ks.open = Math.max(ks.open, d.kana.open || 0); Object.keys(d.kana.best || {}).forEach(function (k) { var x = ks.best[k], y = d.kana.best[k]; if (!x || y.cpm > x.cpm) ks.best[k] = y; }); }
-    return n;
+    var was = { s: S.sentences.length, v: S.vocab.length, h: S.history.length };
+    S = fill(Merge.merge(d, S, null));   // 겹치면 이 기기의 설정과 순서를 따른다
+    return { s: S.sentences.length - was.s, v: S.vocab.length - was.v, h: S.history.length - was.h };
   }
   function bindBackup() {
     var box = $('#bkBox'), msg = $('#bkMsg'), rep = $('#bkReplace');
@@ -2351,39 +2246,31 @@
     function num(id, label, v, min, max, unit) {
       return '<label class="row" style="justify-content:space-between"><span>' + label + '</span><span><input type="number" id="' + id + '" min="' + min + '" max="' + max + '" value="' + v + '" style="width:80px"> ' + unit + '</span></label>';
     }
-    view.innerHTML = '<div class="grid" style="grid-template-columns:1fr 1fr">' +
-      '<div><div class="card"><h2>연습</h2><div style="display:grid;gap:8px">' +
-      '<label class="row" style="justify-content:space-between"><span>채점 기준</span><select id="sGrade" style="width:auto"><option value="kanji"' + (st.grade === 'kanji' ? ' selected' : '') + '>한자 포함 원문 (학습용)</option><option value="kana"' + (st.grade === 'kana' ? ' selected' : '') + '>가나 (타자 연습)</option></select></label>' +
-      '<label class="row"><input type="checkbox" id="sFuri"' + (st.furigana ? ' checked' : '') + '> 후리가나(읽기) 보이기</label>' +
+    view.innerHTML = '<div class="grid" style="grid-template-columns:1fr 1fr"><div>' + accountCardHtml() +
+      '<div class="card" style="margin-top:16px"><h2>연습</h2><div style="display:grid;gap:8px">' +
+      '<label class="row" style="justify-content:space-between"><span>채점 기준</span><select id="sGrade" style="width:auto"><option value="kanji"' + (st.grade === 'kanji' ? ' selected' : '') + '>한자까지 채점</option><option value="kana"' + (st.grade === 'kana' ? ' selected' : '') + '>가나로 채점</option></select></label>' +
       num('sTcpm', '목표 타수', st.tcpm || 150, 100, 800, '타') + num('sTacc', '목표 정확도', st.tacc || 95, 80, 100, '%') +
       num('sGoal', '하루 목표', st.goal, 1, 200, '문장') + num('sKanaN', '자리 연습 1회', st.kanaN || 40, 10, 120, '글자') + num('sWordN', '낱말 연습 1회', st.wordN || 20, 5, 120, '낱말') +
-      '<p class="hint">목표 타수·정확도를 넘기면 자리 연습 다음 단계가 열리고, 정보창 막대 색이 바뀌어요. (한컴 기본값 150타 / 95%)</p></div></div>' +
-      '<div class="card" style="margin-top:16px"><h2>소리</h2><div style="display:grid;gap:8px">' +
-      '<label class="row"><input type="checkbox" id="sSnd"' + (sfxOn() ? ' checked' : '') + '> 효과음 켜기 (맞음·틀림·놀이)</label>' +
-      '<label class="row"><input type="checkbox" id="sKey"' + (st.keySound !== false ? ' checked' : '') + '> 칠 때 키보드 소리</label>' +
-      '<label class="row"><input type="checkbox" id="sHover"' + (st.hoverSound !== false ? ' checked' : '') + '> 마우스를 올릴 때 소리</label>' +
+      '<p class="hint">목표 타수·정확도를 넘기면 자리 연습 다음 단계가 열리고, 정보창 막대 색이 바뀌어요.</p></div></div></div>' +
+      '<div><div class="card"><h2>소리</h2><div style="display:grid;gap:8px">' +
       '<label class="row" style="justify-content:space-between"><span>효과음 크기</span><input type="range" id="sVol" min="0" max="100" value="' + Math.round(sfxVol() * 100) + '" style="width:160px"></label>' +
-      '<label class="row"><input type="checkbox" id="sBgm"' + (bgmOn() ? ' checked' : '') + '> 배경음악 켜기 (8비트 · 놀이에서는 빠르게)</label>' +
-      '<label class="row" style="justify-content:space-between"><span>배경음악 크기</span><input type="range" id="sBgmVol" min="0" max="100" value="' + (S.settings.bgmVol === undefined ? 35 : S.settings.bgmVol) + '" style="width:160px"></label>' +
-      '<div class="row"><button class="btn" id="sTry">들어 보기</button></div></div></div></div>' +
-      '<div>' + (accountCardHtml() + aiKeyCardHtml() + aiCardHtml()).replace('margin-top:16px', 'margin-top:0') + backupCardHtml() +
-      '<div class="card" style="margin-top:16px"><h2>도움말</h2><button class="btn" data-go="help">일본어 입력 방법 (윈도우)</button></div></div></div>';
+      '<label class="row" style="justify-content:space-between"><span>배경음악 크기</span><input type="range" id="sBgmVol" min="0" max="100" value="' + (st.bgmVol === undefined ? 35 : st.bgmVol) + '" style="width:160px"></label>' +
+      '<label class="row"><input type="checkbox" id="sKey"' + (st.keySound !== false ? ' checked' : '') + '> 칠 때 키보드 소리</label>' +
+      '<label class="row pc"><input type="checkbox" id="sHover"' + (st.hoverSound !== false ? ' checked' : '') + '> 마우스를 올릴 때 소리</label>' +
+      '<p class="hint">소리와 음악은 처음 화면 위쪽의 🔊 · ♪ 버튼으로 켜고 꺼요.</p></div></div>' +
+      aiCardHtml() + backupCardHtml() + '</div></div>';
     function clampSet(id, key, min, max, def) {
       $('#' + id).onchange = function () { var v = Math.max(min, Math.min(max, parseInt(this.value, 10) || def)); this.value = v; S.settings[key] = v; save(); };
     }
     clampSet('sTcpm', 'tcpm', 100, 800, 150); clampSet('sTacc', 'tacc', 80, 100, 95); clampSet('sGoal', 'goal', 1, 200, 10);
     clampSet('sKanaN', 'kanaN', 10, 120, 40); clampSet('sWordN', 'wordN', 5, 120, 20);
     $('#sGrade').onchange = function () { S.settings.grade = this.value; save(); };
-    $('#sFuri').onchange = function () { S.settings.furigana = this.checked; save(); };
-    $('#sSnd').onchange = function () { S.settings.sound = this.checked; save(); sfxToggle(); sfx('ok'); };
     $('#sHover').onchange = function () { S.settings.hoverSound = this.checked; save(); hoverEl = null; };
     $('#sKey').onchange = function () { S.settings.keySound = this.checked; save(); sfx('key'); };
     $('#sVol').onchange = function () { S.settings.vol = +this.value; save(); sfx('ok'); };
-    $('#sBgm').onchange = function () { S.settings.bgm = this.checked; save(); bgmToggleBtn(); if (this.checked) bgmStart(); else bgmStop(); };
     $('#sBgmVol').oninput = function () { S.settings.bgmVol = +this.value; bgmSetVol(); };
     $('#sBgmVol').onchange = function () { S.settings.bgmVol = +this.value; save(); };
-    $('#sTry').onclick = function () { ['key', 'key-up', 'key', 'key-up', 'key-space', 'ok', 'bad', 'gem'].forEach(function (n, i) { setTimeout(function () { sfx(n); }, i * 170); }); };
-    bindBackup(); bindAiKey(); bindAccount();
+    bindBackup(); bindAccount();
     var ai = $('#aiAuto'); if (ai) ai.onchange = function () { S.settings.ai = this.checked; save(); };
   }
 
@@ -2394,8 +2281,6 @@
   fit();
   try { if (inSub()) history.replaceState(null, ''); } catch (e) { }
   go('menu');
-  checkHash();
-  window.addEventListener('hashchange', checkHash);
-  if (window.Cloud) { Cloud.init(); Cloud.onChange(function () { if (current === 'settings') renderSettings(); }); startGate(); }
+  if (window.Cloud) { Cloud.onChange(function () { if (current === 'settings') renderSettings(); }); startGate(); }
   window.__app = { state: function () { return S; }, go: go };
 })();

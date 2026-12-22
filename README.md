@@ -24,7 +24,7 @@
 JLPT N3·N2·N1 기본 내용(급마다 낱말 500 · 문장 50 · 긴 글 5편)은 낱말·짧은 글·긴 글·놀이에서 급수를 골라 써요. 낱말은 자주 쓰는 순서라 50개씩 묶음 앞쪽일수록 쉬워요.
 실제 시험 지문은 넣지 않았어요. 긴 글 연습의 **불러오기**로 직접 붙여 넣고 급수를 고르면 그 브라우저에만 저장돼요.
 
-AI 기능(뜻 확인, 틀린 이유, 문장 자동 채우기, 후리가나·번역)은 Claude 아티팩트 안에서는 바로 동작해요. GitHub Pages 같은 다른 곳에서는 **설정 링크**를 한 번 열어야 켜져요. 주소 끝에 `#setup-make`를 붙여 열면 키를 넣어 링크를 만드는 창이 나오고, 만든 링크는 개인 메시지로만 보내요. 키는 저장소·코드·백업 코드에 들어가지 않고 링크를 연 브라우저에만 저장돼요. 학교 API(BAZE, Claude Haiku 5.5)를 먼저 쓰고, 크레딧이 떨어지거나 막히면 Gemini Flash-Lite로 넘어가요. 기기 한 대가 하루에 쓸 수 있는 횟수도 링크에 정해 둬요(기본 300번).
+AI 기능(뜻 확인, 틀린 이유, 문장 자동 채우기, 후리가나·번역)은 Claude 아티팩트 안에서는 바로 동작해요. 사이트에서는 구글로 로그인하면 쓸 수 있어요. API 키는 서버(Firebase 함수, `firebase/`)에만 있고 브라우저·코드·저장소에는 없어요.
 소리(키보드 소리, 효과음, 8비트 배경음악)는 파일 없이 Web Audio로 즉석에서 만들어요.
 
 ## 자료 출처
@@ -35,11 +35,13 @@ AI 기능(뜻 확인, 틀린 이유, 문장 자동 채우기, 후리가나·번�
 
 ## 폴더
 
-- `app/` 앱 소스 (`index.html`, `style.css`, `genko.css`, `kana.js`, `data.js`, `levels.js`, `app.js`), 테스트 `app/test/kana.test.js`, `app/test/levels.test.js`
+- `app/` 앱 소스 (`index.html`, `style.css`, `genko.css`, `kana.js`, `data.js`, `levels.js`, `merge.js`, `cloud.js`, `app.js`), 테스트 `app/test/`
 - `review/` 설계 검토 기록과 한컴타자연습 2007 참고 메모
 
 ## 테스트
 
 ```
 node app/test/kana.test.js
+node app/test/levels.test.js
+node app/test/sync.test.js
 ```
