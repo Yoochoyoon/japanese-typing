@@ -345,9 +345,6 @@ body { margin: 0; overflow: auto; background: #d9ddd2; background-image: radial-
 .g-prize { font-size: 28px; line-height: 1.1; animation: gPop2 .3s ease-out; }
 @keyframes gPop2 { from { transform: scale(.3); } }
 @media (prefers-reduced-motion: reduce) { .g-drop.g-pop, .g-prize, #gIn.g-no { animation: none; } }
-.tt.narrow .g-pick { grid-template-columns: 1fr; }
-.tt.narrow .g-mine { grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(6, 1fr); }
-.tt.narrow .g-field { height: 460px; }
 
 /* 시작 화면(로그인 · 게스트) */
 #gate { position: absolute; inset: 0; z-index: 40; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 24px; background: #fbf9f1; }
@@ -375,7 +372,6 @@ html.m body { background: #fbf9f1; }
 .tt.narrow input[type=text], .tt.narrow input[type=number], .tt.narrow select, .tt.narrow textarea { font-size: 16px; min-height: 44px; }
 .tt.narrow .hint, .tt.narrow .muted { font-size: 14px; word-break: keep-all; }
 .tt.narrow .pop-back, .tt.narrow #gate { position: fixed; }
-.tt.narrow .pop { max-width: calc(100vw - 32px); max-height: calc(100dvh - 32px); overflow: auto; }
 
 /* 위쪽 줄: 뒤로 · 제목. 소리 버튼은 처음 화면에만 */
 .tt.narrow .tt-top { position: sticky; top: 0; z-index: 25; height: 56px; padding: 0 8px 0 16px; background: #fbf9f1; }
@@ -409,7 +405,6 @@ html.m body { background: #fbf9f1; }
 .tt.narrow .mgrid .btn { font-size: 16px; }
 .tt.narrow .mgrid .btn .nb { font-size: 12px; }
 
-/* 자판 그림: 폭에 맞춰 줄어든다 */
 /* 카드 묶음(설정 · 기록)은 한 열로 */
 .tt.narrow .grid { grid-template-columns: minmax(0, 1fr) !important; }
 
@@ -492,3 +487,58 @@ html.m .toast { top: 12px; bottom: auto; width: max-content; }
 .tt.narrow .lt-btns .btn:disabled { display: none; }
 .tt.narrow .lt-btns #ltNew:has(+ :disabled) { grid-column: 1 / -1; }
 .tt.narrow .lt-read { max-height: 40vh; }
+
+/* ===== 폰: 놀이 · 결과 창 · 기록 · 목록 ===== */
+/* 놀이 고르기: 그림 왼쪽, 설명 오른쪽 */
+.tt.narrow .g-pick { grid-template-columns: 1fr; gap: 12px; margin-top: 0; }
+.tt.narrow .g-card { grid-template-columns: 54px minmax(0, 1fr); gap: 4px 12px; justify-items: start; text-align: left; padding: 14px; word-break: keep-all; }
+.tt.narrow .g-card .g-ico { grid-row: 1 / span 3; }
+.tt.narrow .g-card b.gk { --cw: 28px; }
+.tt.narrow .g-card b.gk .gc { font-size: 18px; line-height: 28px; }
+.tt.narrow .g-opt { display: grid; gap: 4px; }
+.tt.narrow .g-opt label { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.tt.narrow .g-opt select { flex: 1; min-width: 0; }
+.tt.narrow .g-opt input[type=checkbox] { width: 20px; height: 20px; }
+.tt.narrow .hint.phone, .tt.narrow .card.phone { display: block; }
+/* 놀이 화면: 보이는 높이에 딱 맞춰, 자판 바로 위까지 쓴다 */
+.tt.narrow .prac.game { gap: 6px; height: calc(var(--vvh, 100dvh) - 94px); min-height: 230px; }
+.tt.narrow.kbd .prac.game { height: calc(var(--vvh, 100dvh) - 16px); }
+.tt.narrow .prac.game .g-hud { order: 0; flex: none; justify-content: space-between; gap: 8px; margin: 0; padding: 4px 10px; font-size: 14px; white-space: nowrap; }
+.tt.narrow .prac.game .g-field { flex: 1; height: auto; min-height: 0; margin: 0; }
+.tt.narrow .prac.game .band { flex: none; margin: 0; }
+.tt.narrow .g-time .bar2 { width: 48px; }
+@media (max-width: 359px) { .tt.narrow .g-time .bar2 { display: none; } }
+.tt.narrow .g-drop.mean b.gk { --cw: 22px; }
+.tt.narrow .g-drop.mean b.gk .gc { font-size: 15px; line-height: 22px; }
+.tt.narrow .g-mine { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(4, minmax(0, 1fr)); gap: 4px; padding: 4px; }
+.tt.narrow .g-tile { min-width: 0; min-height: 0; padding: 0; gap: 2px; overflow: hidden; }
+.tt.narrow .g-tile b.gk { --cw: 20px; }
+.tt.narrow .g-tile b.gk .gc { font-size: 16px; }
+.tt.narrow .g-prize { font-size: 22px; }
+/* 결과 창 · 저장 창: 아래에서 올라온다 */
+.tt.narrow .pop-back { place-items: end stretch; padding-bottom: var(--kb, 0px); }
+.tt.narrow .pop { width: auto; max-width: none; max-height: calc(var(--vvh, 100dvh) - 24px); overflow: auto; box-sizing: border-box; border-width: 1.5px 0 0; border-radius: 14px 14px 0 0; box-shadow: 0 -6px 24px rgba(0, 0, 0, .2); padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); animation: popUp .2s ease-out; }
+@keyframes popUp { from { transform: translateY(40%); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .tt.narrow .pop { animation: none; } }
+.tt.narrow .pop .pb { grid-template-columns: 72px minmax(0, 1fr); }
+.tt.narrow .pop .row .btn { flex: 1 1 40%; justify-content: center; }
+.tt.narrow .pop .row .btn.primary:nth-last-child(n+3) { flex-basis: 100%; }
+.tt.narrow .pop input { min-height: 44px; font-size: 16px; box-sizing: border-box; }
+/* 기록: 숫자 카드 두 줄 */
+.tt.narrow .grid:has(> .stat) { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 10px; }
+.tt.narrow .grid > .stat { padding: 12px; }
+.tt.narrow .grid > .stat .hint { display: none; }
+/* 단어장 · 문장 목록: 표 대신 카드 줄 */
+.tt.narrow .lst, .tt.narrow .lst tbody { display: block; }
+.tt.narrow .lst thead { display: none; }
+.tt.narrow .lst tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--grid); }
+.tt.narrow .lst td { display: block; padding: 0; border: 0; }
+.tt.narrow .lst td.jp { font-size: 18px; }
+.tt.narrow .voc td:nth-child(3) { grid-area: 1 / 2; text-align: right; }
+.tt.narrow .voc td:nth-child(4) { display: none; }
+.tt.narrow .voc td:nth-child(5) { grid-area: 2 / 2; }
+.tt.narrow .sen td:nth-child(1), .tt.narrow .sen td:nth-child(2) { grid-column: 1 / -1; }
+.tt.narrow .sen td:nth-child(3) { font-size: 14px; color: var(--muted); }
+.tt.narrow .lst .btn { min-height: 44px; padding: 6px 14px; font-size: 14px; }
+.tt.narrow .sen-page { display: flex; flex-direction: column; }
+.tt.narrow .sen-page .csv { order: 3; margin: 16px 0 0; }

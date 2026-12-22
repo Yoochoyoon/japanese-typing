@@ -214,7 +214,7 @@
     }
   }
   // 연습 입력칸에서 칠 때 키보드 소리(누를 때 + 뗄 때). 꾹 눌러 반복되는 건 소리 내지 않는다
-  function typingField(t) { return t && t.tagName === 'INPUT' && t.type === 'text' && /^(typeIn|kIn|ltIn|gIn|mIn)$/.test(t.id); }
+  function typingField(t) { return t && t.tagName === 'INPUT' && t.type === 'text' && /^(typeIn|kIn|ltIn|gIn|mIn|qIn)$/.test(t.id); }
   function keyKind(e) { return e.key === ' ' || e.code === 'Space' ? 'key-space' : e.key === 'Enter' ? 'key-enter' : e.key === 'Backspace' ? 'key-back' : 'key'; }
   document.addEventListener('keydown', function (e) {
     if (!typingField(e.target) || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -346,6 +346,7 @@
     if (window.innerWidth !== fullW) { fullW = window.innerWidth; fullH = 0; }
     fullH = Math.max(fullH, vv.height);
     tt.classList.toggle('kbd', NARROW && vv.height < fullH * .75 && typingField(document.activeElement));
+    tt.style.setProperty('--vvh', Math.round(vv.height) + 'px');   // 자판을 뺀, 실제로 보이는 높이
     tt.style.setProperty('--kb', Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) + 'px');   // 자판이 화면을 덮는 브라우저(아이폰)에서 덮인 높이
     keepInputVisible();
   }
@@ -1124,15 +1125,15 @@
   }
   function renderVocab() {
     view.innerHTML = libTabs('vocab') + '<div class="card"><div class="row between" style="margin-bottom:12px"><h2 style="margin:0">단어장 (' + S.vocab.length + ')</h2>' +
-      '<button class="btn primary" id="quizStart"' + (S.vocab.length ? '' : ' disabled') + '>퀴즈 시작 (뜻 맞히기)</button></div>' +
-      (S.vocab.length ? '<div class="scroll"><table><thead><tr><th>단어</th><th>뜻</th><th>퀴즈</th><th>나온 문장</th><th></th></tr></thead><tbody>' +
+      '<button class="btn primary" id="quizStart"' + (S.vocab.length ? '' : ' disabled') + '>퀴즈 시작<span class="pc"> (뜻 맞히기)</span></button></div>' +
+      (S.vocab.length ? '<div class="scroll"><table class="lst voc"><thead><tr><th>단어</th><th>뜻</th><th>퀴즈</th><th>나온 문장</th><th></th></tr></thead><tbody>' +
         S.vocab.slice().reverse().map(function (v) {
           var s = byId(v.sid), st = v.streak || 0;
           return '<tr><td class="jp">' + esc(v.w) + (v.r ? '<div class="muted">' + esc(v.r) + '</div>' : '') + '</td><td>' + esc(v.m) + '</td><td class="muted">' +
             (st >= 3 ? '<span style="color:var(--ok)">외움 ✓</span>' : st ? '연속 ' + st : '-') + '</td><td class="jp">' + (s ? esc(s.text) : v.ctx ? esc(v.ctx) : '<span class="muted">' + (v.sid ? '삭제된 문장' : '낱말 연습') + '</span>') +
             '</td><td style="white-space:nowrap"><button class="btn danger" data-vdel="' + v.id + '">삭제</button></td></tr>';
         }).join('') + '</tbody></table></div>'
-        : '<p class="muted">아직 저장한 단어가 없어요. 연습 화면에서 모르는 단어 위에 마우스를 올리거나 눌러서 저장하세요.</p>') + '</div>';
+        : '<p class="muted">아직 저장한 단어가 없어요. 연습 화면에서 모르는 단어를 눌러서 저장하세요.</p>') + '</div>';
     $('#quizStart').onclick = startQuiz;
     var tb = view.querySelector('tbody'); if (!tb) return;
     tb.onclick = function (ev) {
@@ -1144,7 +1145,18 @@
 
   /* ---------- 입력 방법 (윈도우) ---------- */
   function renderHelp() {
-    view.innerHTML = '<div class="card help"><h2>일본어 입력 방법 (윈도우 11)</h2>' +
+    view.innerHTML = '<div class="card help phone"><h2>폰에서 일본어 치기</h2>' +
+      '<h3>자판 추가 (처음 한 번)</h3><ul>' +
+      '<li><b>아이폰</b>: 설정 → 일반 → 키보드 → 키보드 → 새로운 키보드 추가 → <b>일본어</b>. 로마자와 가나 중에 고를 수 있어요.</li>' +
+      '<li><b>삼성 키보드</b>: 자판의 톱니바퀴 → 언어 및 키보드 형식 → 입력 언어 관리 → <b>일본어</b>.</li>' +
+      '<li><b>Gboard</b>: 자판의 톱니바퀴 → 언어 → 키보드 추가 → <b>일본어</b>. 12키(플릭)와 QWERTY 중에 고르세요.</li></ul>' +
+      '<p class="hint">폰 기종과 버전에 따라 메뉴 이름이 조금 다를 수 있어요.</p>' +
+      '<h3>연습마다 쓰는 자판</h3><ul>' +
+      '<li><b>자리 연습 · 놀이</b>: 영문 자판에서 로마자로 치면 돼요. 일본어 자판으로 가나를 쳐도 돼요.</li>' +
+      '<li><b>짧은 글 · 낱말 · 긴 글</b>: 일본어 자판에서 읽기를 치고, 자판 위에 뜨는 후보에서 한자를 고르세요.</li></ul>' +
+      '<h3>한자 없이 연습하기</h3><p>환경 설정의 <b>채점 기준</b>을 <b>가나로 채점</b>으로 바꾸면 영문 자판으로 로마자만 쳐도 돼요.</p>' +
+      '<div class="row" style="margin-top:12px"><button class="btn primary" data-go="practice">짧은 글 연습하러 가기</button></div></div>' +
+      '<div class="card help pc"><h2>일본어 입력 방법 (윈도우 11)</h2>' +
       '<p class="muted">일본어 입력기(Microsoft IME)를 추가하고, 입력창에서 한글처럼 전환해서 써요.</p>' +
       '<h3>1. 일본어 입력기 추가 (처음 한 번)</h3><ol>' +
       '<li><b>설정 → 시간 및 언어 → 언어 및 지역</b>을 열어요.</li>' +
@@ -1208,7 +1220,7 @@
     view.innerHTML = '<div class="card"><div class="pmeta"><span class="chip">단어 퀴즈 ' + (Q.i + 1) + ' / ' + Q.list.length + '</span><button class="btn sm" id="qQuit">그만하기</button></div>' +
       '<div class="text-jp" lang="ja">' + esc(v.w) + '</div>' +
       '<div class="echo" lang="ja" id="qHint">' + (v.r && v.r !== v.w ? '<button class="btn sm" id="qHintBtn">읽기 보기</button>' : '') + '</div>' +
-      '<input type="text" id="qIn" autocomplete="off" placeholder="뜻을 입력하고 Enter">' +
+      '<input type="text" id="qIn" autocomplete="off" enterkeyhint="done" placeholder="뜻을 입력하고 Enter">' +
       '<div class="row" style="margin-top:10px"><button class="btn primary" id="qOk">확인</button><button class="btn" id="qUnknown">모르겠어요</button></div>' +
       '<div class="stage" id="qFb"></div></div>';
     var inp = $('#qIn'); inp.focus();
@@ -1272,7 +1284,7 @@
   function renderSentences() {
     var e = editId ? byId(editId) : null;
     view.innerHTML =
-      libTabs('sentences') + '<div class="card" style="margin-bottom:16px"><h2>' + (e ? '문장 수정' : '문장 추가') + '</h2>' +
+      libTabs('sentences') + '<div class="sen-page"><div class="card" style="margin-bottom:16px"><h2>' + (e ? '문장 수정' : '문장 추가') + '</h2>' +
       '<label class="f">표기 (한자 포함 원문)<input type="text" id="fText" lang="ja" value="' + esc(e ? e.text : '') + '"></label>' +
       '<label class="f">읽기 (가나로만. 이걸 입력하게 돼요)<input type="text" id="fRead" lang="ja" value="' + esc(e ? e.reading : '') + '"></label>' +
       '<label class="f">뜻 (여러 개면 | 로 구분)<input type="text" id="fMean" value="' + esc(e ? e.meanings.join('|') : '') + '"></label>' +
@@ -1283,16 +1295,16 @@
       (aiShown() ? '<button class="btn" id="fAi">AI로 읽기·뜻·단어 풀이 채우기</button>' : '') + '</div>' +
       '<div class="hint" id="fAiMsg" role="status"></div>' +
       '<div id="fErr" class="msg bad" hidden style="margin-top:10px"></div></div>' +
-      '<div class="card" style="margin-bottom:16px"><h2>CSV 가져오기 / 내보내기</h2>' +
+      '<div class="card csv" style="margin-bottom:16px"><h2>CSV 가져오기 / 내보내기</h2>' +
       '<p class="hint" style="margin-top:0">열 순서: 표기, 읽기, 뜻1|뜻2, 태그, 단어(선택: 표기/읽기/뜻;표기/읽기/뜻). 첫 줄이 \'표기,읽기,뜻,태그\'로 시작하면 제목 줄로 보고 건너뛰어요.</p>' +
       '<textarea id="csv" placeholder="여기에 CSV를 붙여 넣거나 파일을 고르세요"></textarea>' +
       '<div class="row" style="margin-top:8px"><input type="file" id="csvFile" accept=".csv,text/csv,text/plain" style="width:auto">' +
       '<button class="btn primary" id="csvImport">가져오기</button><button class="btn" id="csvExport">현재 문장을 CSV로 보기</button></div></div>' +
-      '<div class="card"><h2>문장 목록 (' + S.sentences.length + ')</h2><div class="scroll"><table><thead><tr><th>표기 / 읽기</th><th>뜻</th><th>태그</th><th></th></tr></thead><tbody>' +
+      '<div class="card"><h2>문장 목록 (' + S.sentences.length + ')</h2><div class="scroll"><table class="lst sen"><thead><tr><th>표기 / 읽기</th><th>뜻</th><th>태그</th><th></th></tr></thead><tbody>' +
       S.sentences.map(function (s) {
         return '<tr><td class="jp">' + esc(s.text) + '<div class="muted">' + esc(s.reading) + '</div></td><td>' + esc(s.meanings.join(' / ')) + '</td><td>' + esc(s.tags.join(', ')) +
           '</td><td style="white-space:nowrap"><button class="btn" data-edit="' + s.id + '">수정</button> <button class="btn danger" data-del="' + s.id + '">삭제</button></td></tr>';
-      }).join('') + '</tbody></table></div></div>';
+      }).join('') + '</tbody></table></div></div></div>';
     $('#fSave').onclick = function () {
       var t = $('#fText').value.trim(), r = $('#fRead').value.trim(),
         m = $('#fMean').value.split('|').map(function (x) { return x.trim(); }).filter(Boolean),
@@ -2087,7 +2099,8 @@
         '<option value="basic">기초 낱말</option><option value="vocab">내 단어장 (' + S.vocab.length + ')</option><option value="both">기초 + 내 단어장</option></select></label>' +
       '<label><input type="checkbox" id="gRead"' + (o.read ? ' checked' : '') + '> 읽기 보이기</label>' +
       '<label><input type="checkbox" id="gMean"' + (o.mean ? ' checked' : '') + '> 뜻만 보고 치기 (어려움)</label>' +
-      '<div class="hint">로마자(영문 상태)나 가나로 읽기를 쳐도 되고, IME로 한자까지 바꿔 쳐도 돼요. 맞으면 Enter 없이 바로 없어져요. 놓친 낱말은 끝나고 단어장에 넣을 수 있어요.</div></div>';
+      '<div class="hint pc">로마자(영문 상태)나 가나로 읽기를 쳐도 되고, IME로 한자까지 바꿔 쳐도 돼요. 맞으면 Enter 없이 바로 없어져요. 놓친 낱말은 끝나고 단어장에 넣을 수 있어요.</div>' +
+      '<div class="hint phone">영문 자판으로 로마자를 치거나 일본어 자판으로 읽기를 치세요. 맞으면 바로 없어져요.</div></div>';
     gkInline($('.g-pick'));
     $('#gSrc').value = o.src;
     $('#gSrc').onchange = function () { S.settings.gSrc = this.value; save(); };
@@ -2097,16 +2110,27 @@
     $('#gMine').onclick = function () { startMine(); };
   }
   function gameShell(hud) {
-    view.innerHTML = '<div class="board g-hud">' + hud + '</div><div class="g-field" id="gf"></div>' +
-      '<div class="band"><input type="text" id="gIn" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="낱말 입력" placeholder="낱말을 치세요 (로마자·가나·한자)"></div>';
-    var inp = $('#gIn'); inp.focus();
+    view.innerHTML = '<div class="prac game"><div class="board g-hud">' + hud + '</div><div class="g-field" id="gf"></div>' +
+      '<div class="band"><input type="text" id="gIn" autocomplete="off" autocapitalize="off" autocorrect="off" enterkeyhint="go" spellcheck="false" aria-label="낱말 입력" placeholder="' + (NARROW ? '낱말을 치세요' : '낱말을 치세요 (로마자·가나·한자)') + '"></div></div>';
+    if (NARROW) window.scrollTo(0, 0);
+    var inp = $('#gIn'), comp = false, prev = '', used = 0; inp.focus(); requestAnimationFrame(keepInputVisible);
+    // 폰 자판은 거의 늘 '조합 중'이라 조합 중에도 맞는지 본다. 맞혀서 비운 글자를 자판이 되살리면 그만큼 건너뛴다.
+    function strip() {
+      var v = inp.value, back = prev && v.indexOf(prev) === 0 && (v.length > prev.length || prev.length > 1);
+      used = back ? prev.length : 0; if (!back && v) prev = '';
+    }
+    inp.raw = function () { return inp.value.slice(used); };
+    inp.done = function () { prev = comp ? inp.value : ''; used = 0; inp.value = ''; };
     $('#gf').addEventListener('mousedown', function (e) { e.preventDefault(); inp.focus(); });
     inp.addEventListener('keydown', function (e) {
       if (e.key.length === 1 || e.key === 'Process') G && G.keys++;
       if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); e.stopPropagation(); if (G && !G.check(true)) { sfx('typo'); G.typo++; inp.classList.remove('g-no'); void inp.offsetWidth; inp.classList.add('g-no'); inp.select(); } }
     });
-    inp.addEventListener('input', function (e) { if (!e.isComposing && G) G.check(false); });
-    inp.addEventListener('compositionend', function () { if (G) G.check(false); });
+    inp.addEventListener('input', function (e) { comp = e.isComposing; if (G && (!comp || NARROW)) { strip(); G.check(false); } });
+    inp.addEventListener('compositionend', function () {
+      comp = false; strip(); if (used) { inp.value = inp.value.slice(used); used = 0; prev = ''; }
+      if (G) G.check(false);
+    });
     return inp;
   }
   // 놓친 낱말을 단어장에 넣는다(이미 있으면 내일 다시 나오게)
@@ -2160,10 +2184,10 @@
       el.style.left = px + 'px'; el.style.transform = 'translateY(-40px)';
       g.items.push(it);
     }
-    function speed() { return 14 + g.lv * 4; }               // 초당 내려오는 px
+    function speed() { return (14 + g.lv * 4) * (NARROW ? H / 392 : 1); }               // 초당 내려오는 px(폰은 칸이 낮은 만큼 천천히)
     function gap() { return Math.max(1400, 3400 - g.lv * 150); } // 새 낱말 간격(ms)
     g.check = function () {
-      var raw = inp.value; if (!raw.trim()) return false;
+      var raw = inp.raw(); if (!raw.trim()) return false;
       var best = null;
       g.items.forEach(function (it) { if (gameHit(raw, it.d) && (!best || it.y > best.y)) best = it; });
       if (!best) return false;
@@ -2172,12 +2196,14 @@
       g.hit++; g.score += 10 * Array.from(best.d.w).length + g.lv * 5;
       sfx('pop'); if (g.hit % 10 === 0) { g.lv++; setTimeout(function () { sfx('level'); }, 150); }
       $('#gScore').textContent = g.score; $('#gLv').textContent = g.lv; $('#gHit').textContent = g.hit;
-      inp.value = '';
+      inp.done();
       return true;
     };
     function frame(ts) {
       if (g.stop) return;
       if (!g.last) { g.last = ts; g.next = ts + 300; }
+      var nh = NARROW ? f.clientHeight : H;                  // 자판이 오르내리면 칸 높이가 바뀐다
+      if (nh > 60 && nh !== H) { g.items.forEach(function (it) { if (it.y > 0) it.y = it.y * nh / H; }); H = nh; }
       var dt = Math.min(0.05, (ts - g.last) / 1000); g.last = ts;
       if (ts >= g.next) { spawn(); g.next = ts + gap(); }
       for (var i = g.items.length - 1; i >= 0; i--) {
@@ -2199,12 +2225,12 @@
   var MINE_T = 90;
   function startMine() {
     stopGame();
-    bgmMode('game'); var o = gameOpt(), pool = gamePool(7);
+    bgmMode('game'); var o = gameOpt(), pool = gamePool(NARROW ? 5 : 7);
     if (pool.length < 12) { toast('낱말이 너무 적어요. 놀이 설정에서 JLPT 급수를 골라 주세요.'); renderGame(); return; }
     var inp = gameShell('<span>점수 <b id="gScore">0</b></span><span>깊이 <b id="gLv">1</b>층</span><span>보석 <b id="gHit">0</b></span><span class="g-time">시간 <span class="bar2"><i id="gTimeBar"></i></span> <b id="gTime">' + MINE_T + '</b>초</span>');
     var f = $('#gf');
     G = { kind: 'mine', score: 0, lv: 1, hit: 0, gems: 0, keys: 0, typo: 0, left: MINE_T, tiles: [], missed: [], pi: 0, stop: false };
-    var g = G, COLS = 6, ROWS = 4;
+    var g = G, COLS = NARROW ? 3 : 6, ROWS = 4, SIZE = COLS / 6;   // 폰은 12칸, 한 층 보너스도 절반
     function prize() {
       var r = Math.random();
       return r < .08 ? { k: 'bomb', ico: '💣', p: 5 } : r < .18 ? { k: 'clock', ico: '⏱️', p: 5 } : r < .30 ? { k: 'stone', ico: '🪨', p: 5 }
@@ -2240,12 +2266,12 @@
       barSet('gTimeBar', g.left / MINE_T * 100, g.left > 20 ? 1 : g.left > 10 ? .9 : .5);
     }
     g.check = function () {
-      var raw = inp.value; if (!raw.trim()) return false;
+      var raw = inp.raw(); if (!raw.trim()) return false;
       var t = g.tiles.filter(function (t) { return !t.open && gameHit(raw, t.d); })[0];
       if (!t) return false;
-      g.hit++; crack(t, false); inp.value = '';
+      g.hit++; crack(t, false); inp.done();
       if (g.tiles.every(function (t) { return t.open; })) {   // 한 층을 다 캤다: 보너스, 시간 +10, 다음 층
-        g.score += 100 * g.lv; g.left += 15; g.lv++; setTimeout(function () { sfx('level'); }, 250); toast(g.lv + '층으로 내려가요! 보너스 +' + 100 * (g.lv - 1));
+        g.score += 100 * g.lv * SIZE; g.left += Math.round(15 * SIZE); g.lv++; setTimeout(function () { sfx('level'); }, 250); toast(g.lv + '층으로 내려가요! 보너스 +' + 100 * (g.lv - 1) * SIZE);
         setTimeout(function () { if (G === g) layer(); }, 500);
       }
       hud(); return true;
@@ -2253,7 +2279,8 @@
     layer(); hud();
     var t0 = performance.now();
     g.tm = setInterval(function () {
-      var now = performance.now(); g.left -= (now - t0) / 1000; t0 = now; hud();
+      var now = performance.now(); if (NARROW && document.hidden) { t0 = now; return; }   // 폰에서 다른 앱으로 간 동안은 멈춘다
+      g.left -= (now - t0) / 1000; t0 = now; hud();
       if (g.left <= 0) {
         g.missed = g.tiles.filter(function (t) { return !t.open; }).map(function (t) { return t.d; });
         gameOver('mine', '보물 캐기 결과', ['깊이 : ' + g.lv + '층', '깬 바위 : ' + g.hit + '개 · 보석 ' + g.gems + '개', '잘못 친 횟수 : ' + g.typo], g.missed);
