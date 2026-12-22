@@ -2355,6 +2355,111 @@ window.JP_LEVELS = {
 
 </script>
 <script>
+/* 구글 로그인 + 기기 간 데이터 동기화 + 서버 중계 AI.
+   CFG와 AI_URL은 Firebase 콘솔에서 받은 값을 넣는다(키가 아니라 공개돼도 되는 설정 값).
+   값이 아직 YOUR_ 로 남아 있으면 이 기능은 꺼진 상태로 두고, 앱의 다른 기능은 그대로 동작한다. */
+(function (root) {
+  var CFG = {
+    apiKey: 'YOUR_API_KEY',
+    authDomain: 'YOUR_PROJECT_ID.firebaseapp.com',
+    projectId: 'YOUR_PROJECT_ID',
+    appId: 'YOUR_APP_ID'
+  };
+  var AI_URL = 'https://YOUR_AI_FUNCTION_URL';
+  var DATA_KEY = 'jp-typing-v1';
+  var SDK = [
+    'https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js',
+    'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js',
+    'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js'
+  ];
+  var ready = null, auth = null, db = null, me = null, timer = null, listeners = [];
+
+  function configured() { return CFG.apiKey.indexOf('YOUR_') !== 0 && AI_URL.indexOf('YOUR_') < 0; }
+  function loadScript(src) {
+    return new Promise(function (ok, bad) {
+      var s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = function () { bad(new Error(src)); };
+      document.head.appendChild(s);
+    });
+  }
+  function notify() { listeners.forEach(function (f) { try { f(me); } catch (e) { } }); }
+  function localRaw() { try { return localStorage.getItem(DATA_KEY); } catch (e) { return null; } }
+  function localObj() { try { return JSON.parse(localRaw() || 'null'); } catch (e) { return null; } }
+
+  function init() {
+    if (ready) return ready;
+    if (!configured()) return (ready = Promise.resolve(false));
+    ready = SDK.reduce(function (p, s) { return p.then(function () { return loadScript(s); }); }, Promise.resolve()).then(function () {
+      firebase.initializeApp(CFG);
+      auth = firebase.auth(); db = firebase.firestore();
+      auth.onAuthStateChanged(function (u) {
+        me = u; notify();
+        if (u) pull();   // 로그인돼 있으면 최신 데이터를 맞춘다
+      });
+      return true;
+    }).catch(function () { return false; });
+    return ready;
+  }
+  function docRef() { return db.collection('users').doc(me.uid).collection('state').doc('main'); }
+
+  // 원격과 기기 중 더 최근 쪽을 남긴다. 원격이 더 새것이면 이 기기 데이터를 바꾸고 새로고침한다.
+  function pull() {
+    if (!me) return Promise.resolve();
+    return docRef().get().then(function (snap) {
+      var local = localObj(), lt = (local && local.updatedAt) || 0;
+      if (!snap.exists) return push();
+      var rt = snap.data().updatedAt || 0;
+      if (rt > lt) { localStorage.setItem(DATA_KEY, snap.data().json); location.reload(); }
+      else if (lt > rt) return push();
+    }).catch(function () { /* 오프라인이면 다음 기회에 다시 맞춘다 */ });
+  }
+  function push() {
+    var raw = localRaw(), o = localObj();
+    if (!me || !raw || !o) return Promise.resolve();
+    return docRef().set({ json: raw, updatedAt: o.updatedAt || Date.now() }).catch(function () { });
+  }
+  // 저장할 때마다 호출. 잦은 저장은 3초 모아서 한 번만 올린다.
+  function saved() {
+    if (!me) return;
+    clearTimeout(timer); timer = setTimeout(push, 3000);
+  }
+
+  function signIn() {
+    return init().then(function (ok) {
+      if (!ok) throw { message: '구글 로그인 설정이 아직 없어요.' };
+      return auth.signInWithPopup(new firebase.auth.GoogleAuthProvider());
+    });
+  }
+  function signOut() { return init().then(function () { return auth && auth.signOut(); }); }
+
+  // 서버 중계 AI. 학교 API → Gemini 순서는 서버가 정한다.
+  function ai(prompt, json) {
+    if (!me) return Promise.reject({ message: '구글 로그인이 필요해요.' });
+    return me.getIdToken().then(function (t) {
+      return fetch(AI_URL, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + t },
+        body: JSON.stringify({ prompt: prompt, json: !!json }) });
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (d) {
+        if (!r.ok) throw { message: d.error || 'AI 호출에 실패했어요.', code: r.status === 429 ? 'rate_limited' : undefined };
+        return d.text;
+      });
+    }, function () { throw { message: '인터넷 연결을 확인해 주세요.' }; });
+  }
+
+  root.Cloud = {
+    configured: configured,
+    init: init,
+    signIn: signIn,
+    signOut: signOut,
+    signedIn: function () { return !!me; },
+    email: function () { return me ? (me.email || me.displayName || '') : ''; },
+    onChange: function (f) { listeners.push(f); },
+    saved: saved,
+    ai: ai
+  };
+})(typeof window !== 'undefined' ? window : this);
+
+</script>
+<script>
 (function () {
   'use strict';
   var KEY = 'jp-typing-v1';
@@ -2407,7 +2512,7 @@ window.JP_LEVELS = {
   S.settings.grade = S.settings.grade || 'kanji';   // 'kanji': 한자 포함 원문 기준으로 채점(학습용), 'kana': 가나 기준(타자용)
   // 이전 버전에서 저장된 샘플 문장에 단어 풀이를 붙여 준다
   S.sentences.forEach(function (s) { if (!s.words) s.words = parseWords(WORDS[s.text]); });
-  function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('저장하지 못했어요 (브라우저 저장소가 막혀 있어요)'); } }
+  function save() { S.updatedAt = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('저장하지 못했어요 (브라우저 저장소가 막혀 있어요)'); } if (window.Cloud) Cloud.saved(); }
   function toast(m) {
     var t = document.createElement('div'); t.className = 'toast'; t.textContent = m; document.body.appendChild(t);
     setTimeout(function () { t.remove(); }, 2400);
@@ -2447,7 +2552,7 @@ window.JP_LEVELS = {
     return c;
   }
   function aiOrder() { var c = aiCfg(); return ['school', 'gemini', 'claude'].filter(function (k) { return !!c[k]; }); }
-  function aiShown() { return hasSample() || aiOrder().length > 0; }   // 연결이 없으면 AI 버튼을 숨긴다
+  function aiShown() { return hasSample() || !!(window.Cloud && Cloud.signedIn()) || aiOrder().length > 0; }   // 연결이 없으면 AI 버튼을 숨긴다
   function aiAuto() { return aiShown() && S.settings.ai !== false; }      // 기본은 자동. 환경 설정에서 끌 수 있다
   function aiGet() { if (!AI) AI = Promise.resolve(window.claude.use('sample')).then(function (s) { return s || null; }, function () { return null; }); return AI; }
   // 오늘 쓴 횟수와, 오늘 하루 건너뛸 연결(크레딧·하루 한도 소진)
@@ -2529,6 +2634,7 @@ window.JP_LEVELS = {
       var o = { modelTier: 'quick' };
       return json ? s.json(prompt, o) : s(prompt, o).then(function (r) { return r.text; });
     });
+    if (window.Cloud && Cloud.signedIn()) return Cloud.ai(prompt, json).then(function (t) { return jsonOut(t, json); });
     var cfg = aiCfg(), u = aiUse(), list = aiOrder().filter(function (p) { return !u.skip[p]; });
     if (!aiOrder().length) return Promise.reject({ message: 'AI가 연결되지 않았어요. 받은 설정 링크를 이 브라우저에서 한 번 열어 주세요.' });
     if (u.n >= aiCap()) return Promise.reject({ message: '오늘 AI 사용량(' + aiCap() + '번)을 다 썼어요. 내일 다시 쓸 수 있어요.' });
@@ -3742,8 +3848,25 @@ window.JP_LEVELS = {
     return h + '</div>';
   }
 
+  function accountCardHtml() {
+    if (!window.Cloud || !Cloud.configured() || hasSample()) return '';
+    return '<div class="card" style="margin-top:16px"><h2>계정 · 기기 동기화</h2>' +
+      (Cloud.signedIn()
+        ? '<p>로그인됨: <b>' + esc(Cloud.email()) + '</b></p><p class="hint">학습 기록과 단어장이 로그인한 기기끼리 자동으로 맞춰져요. AI도 이 계정으로 바로 쓸 수 있어요.</p><div class="row"><button class="btn sm" id="acOut">로그아웃</button></div>'
+        : '<p class="hint">구글 계정으로 로그인하면 여러 기기에서 같은 기록을 보고, 설정 링크 없이 AI를 쓸 수 있어요.</p><div class="row"><button class="btn sm primary" id="acIn">구글로 로그인</button></div>') +
+      '<p class="hint" id="acMsg" role="status"></p></div>';
+  }
+  function bindAccount() {
+    var i = $('#acIn'), o = $('#acOut'), m = $('#acMsg');
+    if (i) i.onclick = function () {
+      m.textContent = '로그인 창을 열었어요…';
+      Cloud.signIn().then(function () { renderSettings(); toast('로그인했어요. 기록을 맞추는 중이에요.'); },
+        function (e) { m.textContent = (e && e.message) || '로그인하지 못했어요.'; });
+    };
+    if (o) o.onclick = function () { Cloud.signOut().then(function () { renderSettings(); toast('로그아웃했어요.'); }); };
+  }
   function aiKeyCardHtml() {
-    if (hasSample()) return '';   // 아티팩트 안에서는 연결이 필요 없다
+    if (hasSample() || (window.Cloud && Cloud.signedIn())) return '';   // 아티팩트·로그인 상태에서는 연결이 필요 없다
     var order = aiOrder(), u = aiUse();
     if (!order.length) return '<div class="card" style="margin-top:16px"><h2>AI 연결</h2>' +
       '<p class="hint">AI가 아직 연결되지 않았어요. 받은 <b>설정 링크</b>를 이 브라우저에서 한 번 열면 AI 기능이 켜져요.</p></div>';
@@ -4616,7 +4739,7 @@ window.JP_LEVELS = {
       '<label class="row"><input type="checkbox" id="sBgm"' + (bgmOn() ? ' checked' : '') + '> 배경음악 켜기 (8비트 · 놀이에서는 빠르게)</label>' +
       '<label class="row" style="justify-content:space-between"><span>배경음악 크기</span><input type="range" id="sBgmVol" min="0" max="100" value="' + (S.settings.bgmVol === undefined ? 35 : S.settings.bgmVol) + '" style="width:160px"></label>' +
       '<div class="row"><button class="btn" id="sTry">들어 보기</button></div></div></div></div>' +
-      '<div>' + (aiKeyCardHtml() + aiCardHtml()).replace('margin-top:16px', 'margin-top:0') + backupCardHtml() +
+      '<div>' + (accountCardHtml() + aiKeyCardHtml() + aiCardHtml()).replace('margin-top:16px', 'margin-top:0') + backupCardHtml() +
       '<div class="card" style="margin-top:16px"><h2>도움말</h2><button class="btn" data-go="help">일본어 입력 방법 (윈도우)</button></div></div></div>';
     function clampSet(id, key, min, max, def) {
       $('#' + id).onchange = function () { var v = Math.max(min, Math.min(max, parseInt(this.value, 10) || def)); this.value = v; S.settings[key] = v; save(); };
@@ -4633,7 +4756,7 @@ window.JP_LEVELS = {
     $('#sBgmVol').oninput = function () { S.settings.bgmVol = +this.value; bgmSetVol(); };
     $('#sBgmVol').onchange = function () { S.settings.bgmVol = +this.value; save(); };
     $('#sTry').onclick = function () { ['key', 'key-up', 'key', 'key-up', 'key-space', 'ok', 'bad', 'gem'].forEach(function (n, i) { setTimeout(function () { sfx(n); }, i * 170); }); };
-    bindBackup(); bindAiKey();
+    bindBackup(); bindAiKey(); bindAccount();
     var ai = $('#aiAuto'); if (ai) ai.onchange = function () { S.settings.ai = this.checked; save(); };
   }
 
@@ -4645,6 +4768,7 @@ window.JP_LEVELS = {
   go('menu');
   checkHash();
   window.addEventListener('hashchange', checkHash);
+  if (window.Cloud) { Cloud.init(); Cloud.onChange(function () { if (current === 'settings') renderSettings(); }); }
   window.__app = { state: function () { return S; }, go: go };
 })();
 
