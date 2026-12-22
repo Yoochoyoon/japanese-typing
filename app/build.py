@@ -4,6 +4,7 @@
 """
 import os
 import re
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -13,7 +14,17 @@ def read(name):
         return f.read()
 
 
+def bump_versions():
+    # GitHub Pages·휴대폰 브라우저가 예전 js를 캐시로 쓰지 않도록, 빌드마다 바뀌는 버전을 파일 주소 뒤에 붙인다.
+    v = str(int(time.time()))
+    html = read('index.html')
+    html = re.sub(r'<script src="([a-z]+\.js)(\?v=\d+)?"></script>', lambda m: '<script src="%s?v=%s"></script>' % (m.group(1), v), html)
+    with open(os.path.join(HERE, 'index.html'), 'w', encoding='utf-8', newline='\n') as f:
+        f.write(html)
+
+
 def main():
+    bump_versions()
     css = read('style.css') + '\n' + read('genko.css')
     body = re.search(r'<body>(.*)</body>', read('index.html'), re.S).group(1)
     body = re.sub(r'<script src="[^"]+"></script>\s*', '', body).strip()
