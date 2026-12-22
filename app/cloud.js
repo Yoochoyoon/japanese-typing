@@ -18,6 +18,9 @@
     'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js'
   ];
   var ready = null, auth = null, db = null, me = null, timer = null, listeners = [];
+  var readyP, readyResolve;
+  readyP = new Promise(function (r) { readyResolve = r; });
+  function markReady() { if (readyResolve) { readyResolve(!!me); readyResolve = null; } }
 
   function configured() { return CFG.apiKey.indexOf('YOUR_') !== 0; }
   function loadScript(src) {
@@ -32,16 +35,16 @@
 
   function init() {
     if (ready) return ready;
-    if (!configured()) return (ready = Promise.resolve(false));
+    if (!configured()) { markReady(); return (ready = Promise.resolve(false)); }
     ready = SDK.reduce(function (p, s) { return p.then(function () { return loadScript(s); }); }, Promise.resolve()).then(function () {
       firebase.initializeApp(CFG);
       auth = firebase.auth(); db = firebase.firestore();
       auth.onAuthStateChanged(function (u) {
-        me = u; notify();
+        me = u; markReady(); notify();
         if (u) pull();   // 로그인돼 있으면 최신 데이터를 맞춘다
       });
       return true;
-    }).catch(function () { return false; });
+    }).catch(function () { markReady(); return false; });
     return ready;
   }
   function docRef() { return db.collection('users').doc(me.uid).collection('state').doc('main'); }
@@ -99,6 +102,8 @@
     signedIn: function () { return !!me; },
     email: function () { return me ? (me.email || me.displayName || '') : ''; },
     onChange: function (f) { listeners.push(f); },
+    // 첫 로그인 상태 확인이 끝나면 풀린다. 설정이 없으면 바로 풀린다(값은 로그인 여부).
+    whenReady: function () { init(); return readyP; },
     saved: saved,
     ai: ai
   };

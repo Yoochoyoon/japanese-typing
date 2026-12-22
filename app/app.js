@@ -1394,6 +1394,42 @@
         : '<p class="hint">구글 계정으로 로그인하면 여러 기기에서 같은 기록을 보고, 설정 링크 없이 AI를 쓸 수 있어요.</p><div class="row"><button class="btn sm primary" id="acIn">구글로 로그인</button></div>') +
       '<p class="hint" id="acMsg" role="status"></p></div>';
   }
+  // 시작 화면: 구글 로그인 또는 게스트. 게스트 선택은 기기에 기억해서 다시 묻지 않는다.
+  var GUEST_LS = 'jp-typing-guest';
+  function gateNeeded() { return !!(window.Cloud && Cloud.configured() && !hasSample()); }
+  function hideGate() { var g = document.getElementById('gate'); if (g) g.remove(); }
+  function showGate(loading) {
+    hideGate();
+    var g = document.createElement('div');
+    g.id = 'gate';
+    g.setAttribute('role', 'dialog');
+    g.setAttribute('aria-modal', 'true');
+    g.style.cssText = 'position:fixed;inset:0;z-index:9000;background:rgba(246,243,234,.97);display:flex;align-items:center;justify-content:center;padding:20px';
+    var body = loading
+      ? '<p class="hint">불러오는 중이에요…</p>'
+      : '<p style="margin:0 0 6px;font-size:14px;color:#3a5a46">구글 계정으로 로그인하면 여러 기기에서 같은 기록을 보고, 설정 없이 AI를 쓸 수 있어요.</p>' +
+        '<div class="row" style="justify-content:center;margin-top:14px"><button class="btn primary" id="gIn">구글로 로그인</button>' +
+        '<button class="btn" id="gGuest">게스트로 시작</button></div>' +
+        '<p class="hint" id="gMsg" role="status" style="text-align:center;margin-top:10px">게스트는 이 기기에만 기록이 남아요.</p>';
+    g.innerHTML = '<div class="card" style="max-width:420px;width:100%;text-align:center"><h2 style="margin-top:0">일본어 타자 연습</h2>' + body + '</div>';
+    document.body.appendChild(g);
+    if (loading) return;
+    $('#gIn').onclick = function () {
+      $('#gMsg').textContent = '로그인 창을 열었어요…';
+      Cloud.signIn().then(function () { hideGate(); toast('로그인했어요. 기록을 맞추는 중이에요.'); },
+        function (e) { $('#gMsg').textContent = (e && e.message) || '로그인하지 못했어요. 다시 눌러 주세요.'; });
+    };
+    $('#gGuest').onclick = function () { try { localStorage.setItem(GUEST_LS, '1'); } catch (e) { } hideGate(); };
+  }
+  function startGate() {
+    if (!gateNeeded()) return;
+    try { if (localStorage.getItem(GUEST_LS) === '1') { Cloud.init(); return; } } catch (e) { }
+    showGate(true);
+    Cloud.whenReady().then(function () {
+      if (Cloud.signedIn()) { hideGate(); return; }
+      showGate(false);
+    });
+  }
   function bindAccount() {
     var i = $('#acIn'), o = $('#acOut'), m = $('#acMsg');
     if (i) i.onclick = function () {
@@ -1401,7 +1437,7 @@
       Cloud.signIn().then(function () { renderSettings(); toast('로그인했어요. 기록을 맞추는 중이에요.'); },
         function (e) { m.textContent = (e && e.message) || '로그인하지 못했어요.'; });
     };
-    if (o) o.onclick = function () { Cloud.signOut().then(function () { renderSettings(); toast('로그아웃했어요.'); }); };
+    if (o) o.onclick = function () { Cloud.signOut().then(function () { try { localStorage.removeItem(GUEST_LS); } catch (e) { } renderSettings(); toast('로그아웃했어요.'); showGate(false); }); };
   }
   function aiKeyCardHtml() {
     if (hasSample() || (window.Cloud && Cloud.signedIn())) return '';   // 아티팩트·로그인 상태에서는 연결이 필요 없다
@@ -2306,6 +2342,6 @@
   go('menu');
   checkHash();
   window.addEventListener('hashchange', checkHash);
-  if (window.Cloud) { Cloud.init(); Cloud.onChange(function () { if (current === 'settings') renderSettings(); }); }
+  if (window.Cloud) { Cloud.init(); Cloud.onChange(function () { if (current === 'settings') renderSettings(); }); startGate(); }
   window.__app = { state: function () { return S; }, go: go };
 })();
