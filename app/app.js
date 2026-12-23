@@ -945,7 +945,7 @@
     var eyes = m === 'happy'
       ? '<path d="M31 50 q5 -6 10 0 M55 50 q5 -6 10 0" stroke="#2b1d0e" stroke-width="3" fill="none" stroke-linecap="round"/>'
       : '<circle cx="36" cy="50" r="4" fill="#2b1d0e"/><circle cx="60" cy="50" r="4" fill="#2b1d0e"/><circle cx="37.5" cy="48.5" r="1.3" fill="#fff"/><circle cx="61.5" cy="48.5" r="1.3" fill="#fff"/>';
-    var brows = m === 'sad' ? '<path d="M29 41 l12 3 M67 41 l-12 3" stroke="#5a3a1e" stroke-width="2.5" stroke-linecap="round"/>' : '<path d="M30 42 q6 -4 12 0 M54 42 q6 -4 12 0" stroke="#5a3a1e" stroke-width="2.5" fill="none" stroke-linecap="round"/>';
+    var brows = m === 'sad' ? '<path d="M29 44 l12 -4 M67 44 l-12 -4" stroke="#5a3a1e" stroke-width="2.5" stroke-linecap="round"/>' : '<path d="M30 42 q6 -4 12 0 M54 42 q6 -4 12 0" stroke="#5a3a1e" stroke-width="2.5" fill="none" stroke-linecap="round"/>';
     var mouth = m === 'happy' ? '<path d="M37 63 q11 13 22 0 z" fill="#e8705a" stroke="#7a2e1a" stroke-width="2"/>'
       : m === 'sad' ? '<path d="M38 70 q10 -9 20 0" stroke="#7a2e1a" stroke-width="3" fill="none" stroke-linecap="round"/>'
         : '<path d="M40 66 q8 3 16 0" stroke="#7a2e1a" stroke-width="3" fill="none" stroke-linecap="round"/>';
