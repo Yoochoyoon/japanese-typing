@@ -657,7 +657,7 @@
 
   root.ChatYua = {
     id: 'yua', kind: 'grill', name: '{黒瀬|くろせ}ゆあ', ko: '쿠로세 유아 · 24살 · 사귄 지 1년', call: '유아',
-    intro: '사랑이 많고, 기억력이 아주 좋고, 질문이 끝나지 않는다.',
+    intro: '질문이 끝나지 않는 집착 여자친구.',
     // 자유 대화(AI). 형식은 chatstory.js의 인물과 같다
     chat: {
       name: '黒瀬ゆあ', short: 'ゆあ',

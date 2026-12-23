@@ -3597,7 +3597,7 @@ window.JP_LEVELS = {
 
   var WHO = {
     id: 'shiori', name: '水野しおり', ko: '미즈노 시오리', short: 'しおり',
-    intro: '22살, 문학부 4학년. 책과 조용한 카페를 좋아해요. 낯을 가려서 처음에는 말이 짧아요.',
+    intro: '책을 좋아하고 낯을 가리는 22살 대학생.',
     card: '水野しおり(미즈노 시오리), 22살 여성, 대학교 문학부 4학년. 책과 조용한 카페를 좋아한다. 낯을 가리고 차분하다. 친해질수록 말이 늘고 조용한 농담도 한다. 검은 고양이 「しろ」를 키우고 여동생이 있다. ' +
       '사과를 자주 하고, 상대가 친절하면 조금씩 말이 늘어난다. 무례한 말, 재촉, 놀림을 싫어한다. 이모티콘은 거의 쓰지 않는다. ' +
       '문학 인용과 재치 있는 비유를 바로 알아듣고 좋아한다. 특히 「月が綺麗ですね」(달이 예쁘네요)는 나쓰메 소세키가 I love you를 그렇게 옮겼다는 유명한 일화의 말이라서, 들으면 알아채고 수줍어한다.',
@@ -4443,7 +4443,7 @@ window.JP_LEVELS = {
 
   root.ChatYua = {
     id: 'yua', kind: 'grill', name: '{黒瀬|くろせ}ゆあ', ko: '쿠로세 유아 · 24살 · 사귄 지 1년', call: '유아',
-    intro: '사랑이 많고, 기억력이 아주 좋고, 질문이 끝나지 않는다.',
+    intro: '질문이 끝나지 않는 집착 여자친구.',
     // 자유 대화(AI). 형식은 chatstory.js의 인물과 같다
     chat: {
       name: '黒瀬ゆあ', short: 'ゆあ',
@@ -4815,9 +4815,9 @@ window.JP_LEVELS = {
     var Grill = root.ChatGrill, Yua = root.ChatYua, SHIORI = { who: who, bust: bust, room: room, joy: 'happy' }, CAST;
     var YUA = { who: Object.assign({}, Yua.chat, { free: Object.assign({}, Yua.chat.free, { hello: Yua.chat.free.hello.map(function (l) { return [Grill.plain(l[0]), Grill.reading(l[0]), l[1]]; }) }) }), bust: Grill.bust, room: Grill.room, joy: 'sweet' };
     CAST = [
-      { title: '시오리와 채팅', sub: '천천히 친해지기', text: '일본어 답장을 직접 지어서 써요. 첫 만남부터 연인까지, 호감도를 지키며 가까워져요.', tag: 'AI가 답장을 판정해요', art: function () { return room() + '<div class="cg-bust">' + bust('calm') + '</div>'; },
+      { title: '시오리와 채팅', sub: '천천히 친해지기', text: who.intro, tag: 'AI가 답장을 판정해요', art: function () { return room() + '<div class="cg-bust">' + bust('calm') + '</div>'; },
         state: function () { return '단계 ' + who.stages.filter(function (s) { return S.done[s.id]; }).length + ' / ' + who.stages.length; }, go: home },
-      { title: '유아의 추궁 버티기', sub: '빨리 받아치기', text: '집착 여친의 끝없는 질문에 답장을 골라 빨리 쳐요. 지뢰를 피하고, 했던 말을 기억하세요.', tag: '추궁은 AI 없이, 자유 대화는 AI와', art: function () { return Grill.room() + '<div class="cg-bust">' + Grill.bust('stare') + '</div>'; },
+      { title: '유아의 추궁 버티기', sub: '빨리 받아치기', text: Yua.intro, tag: '추궁은 AI 없이, 자유 대화는 AI와', art: function () { return Grill.room() + '<div class="cg-bust">' + Grill.bust('stare') + '</div>'; },
         state: function () { var b = (S.grill.yua || {}).best || {}; return '상황 ' + Yua.stages.filter(function (s) { return b[s.id]; }).length + ' / ' + Yua.stages.length; },
         go: function () { stop(); sub = Grill.open(el, Yua, { phone: phone, home: cast, sfx: api.sfx, off: off, offHtml: offHtml, offBind: offBind, freeLeft: freeLeft, freeTalk: function (back) { freeTalk(YUA, back); }, load: function () { return S.grill.yua; }, save: function (v) { S.grill.yua = v; keep(); } }); } }
     ];

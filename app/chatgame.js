@@ -61,9 +61,9 @@
     var Grill = root.ChatGrill, Yua = root.ChatYua, SHIORI = { who: who, bust: bust, room: room, joy: 'happy' }, CAST;
     var YUA = { who: Object.assign({}, Yua.chat, { free: Object.assign({}, Yua.chat.free, { hello: Yua.chat.free.hello.map(function (l) { return [Grill.plain(l[0]), Grill.reading(l[0]), l[1]]; }) }) }), bust: Grill.bust, room: Grill.room, joy: 'sweet' };
     CAST = [
-      { title: '시오리와 채팅', sub: '천천히 친해지기', text: '일본어 답장을 직접 지어서 써요. 첫 만남부터 연인까지, 호감도를 지키며 가까워져요.', tag: 'AI가 답장을 판정해요', art: function () { return room() + '<div class="cg-bust">' + bust('calm') + '</div>'; },
+      { title: '시오리와 채팅', sub: '천천히 친해지기', text: who.intro, tag: 'AI가 답장을 판정해요', art: function () { return room() + '<div class="cg-bust">' + bust('calm') + '</div>'; },
         state: function () { return '단계 ' + who.stages.filter(function (s) { return S.done[s.id]; }).length + ' / ' + who.stages.length; }, go: home },
-      { title: '유아의 추궁 버티기', sub: '빨리 받아치기', text: '집착 여친의 끝없는 질문에 답장을 골라 빨리 쳐요. 지뢰를 피하고, 했던 말을 기억하세요.', tag: '추궁은 AI 없이, 자유 대화는 AI와', art: function () { return Grill.room() + '<div class="cg-bust">' + Grill.bust('stare') + '</div>'; },
+      { title: '유아의 추궁 버티기', sub: '빨리 받아치기', text: Yua.intro, tag: '추궁은 AI 없이, 자유 대화는 AI와', art: function () { return Grill.room() + '<div class="cg-bust">' + Grill.bust('stare') + '</div>'; },
         state: function () { var b = (S.grill.yua || {}).best || {}; return '상황 ' + Yua.stages.filter(function (s) { return b[s.id]; }).length + ' / ' + Yua.stages.length; },
         go: function () { stop(); sub = Grill.open(el, Yua, { phone: phone, home: cast, sfx: api.sfx, off: off, offHtml: offHtml, offBind: offBind, freeLeft: freeLeft, freeTalk: function (back) { freeTalk(YUA, back); }, load: function () { return S.grill.yua; }, save: function (v) { S.grill.yua = v; keep(); } }); } }
     ];
