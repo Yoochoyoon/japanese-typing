@@ -423,10 +423,10 @@ html, body { margin: 0; }
       stop(); el.dataset.view = 'home';
       el.innerHTML = '<div class="cg-home"><div class="cg-hero">' + room() + '<div class="cg-bust">' + bust('calm') + '</div></div><div class="cg-side">' +
         '<h1>시오리와 채팅</h1><p class="cg-lead"><b lang="ja">' + esc(who.name) + '</b> ' + esc(who.ko) + '<br>' + esc(who.intro) + '</p>' +
-        '<p>메시지에 일본어로 직접 답장하세요. 분위기, 말투, 오타, 답장 시간에 따라 호감도가 오르내려요. 0이 되면 그 단계를 처음부터 다시 해요.</p>' +
+        '<p>메시지에 일본어로 직접 답장하세요. 분위기, 말투, 오타, 답장 시간에 따라 호감도가 오르내려요. 0이 되면 그 단계를 처음부터 다시 해요. 한 단계를 통과하면 다음 단계가 열려요.</p>' +
         '<ol class="cg-stages">' + who.stages.map(function (s, n) {
-          var d = S.done[s.id], ready = s.scenes.length;
-          return '<li><button type="button" data-stage="' + n + '"' + (ready ? '' : ' disabled') + '><b>' + esc(s.name) + '</b><span>' + (!ready ? '준비 중' : d ? '최고 호감도 ' + d.best : '시작하기') + '</span></button></li>';
+          var d = S.done[s.id], open = !n || !!S.done[who.stages[n - 1].id], ready = open && s.scenes.length;   // 앞 단계를 통과해야 열린다
+          return '<li><button type="button" data-stage="' + n + '"' + (ready ? '' : ' disabled') + '><b>' + esc(s.name) + '</b><span>' + (!open ? '🔒 아직 열리지 않았어요' : !ready ? '다음 이야기를 쓰는 중이에요' : d ? '최고 호감도 ' + d.best : '시작하기') + '</span></button></li>';
         }).join('') + '</ol>' +
         '<label class="cg-check"><input type="checkbox" id="cgTimer"' + (S.noTimer ? '' : ' checked') + '> 답장 시간 재기 <span>(늦으면 호감도가 조금 내려가요)</span></label>' +
         '<p class="cg-small">답장은 AI에게 보내서 판정해요. 진짜 이름, 연락처, 주소는 쓰지 마세요. 대화 내용은 저장하지 않아요.</p></div></div>';
