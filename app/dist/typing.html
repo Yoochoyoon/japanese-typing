@@ -3052,8 +3052,10 @@ window.JP_LEVELS = {
   var AC = null, SFX_LAST = {};
   function sfxOn() { return S.settings.sound !== false; }
   function sfxVol() { var v = S.settings.vol; return (v === undefined ? 60 : v) / 100; }
+  // 아이폰은 무음 모드면 웹 소리를 막는다. '재생' 종류로 바꾸면 무음 모드에서도 난다(사파리에만 있는 기능)
+  function soundSession() { try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { } }
   function actx() {
-    if (!AC) { var C = window.AudioContext || window.webkitAudioContext; if (!C) return null; AC = new C(); }
+    if (!AC) { var C = window.AudioContext || window.webkitAudioContext; if (!C) return null; soundSession(); AC = new C(); }
     if (AC.state !== 'running' && AC.state !== 'closed') { var p = AC.resume(); if (p && p.catch) p.catch(function () { }); }   // 아이폰은 다른 앱에 다녀오면 interrupted가 된다
     return AC;
   }
@@ -3152,7 +3154,19 @@ window.JP_LEVELS = {
     sfx(/^delete/.test(t) ? 'key-back' : e.data === ' ' || e.data === '\u3000' ? 'key-space' : 'key');
   }, true);
   // 폰은 화면을 직접 건드린 순간에만 소리를 켤 수 있어서, 자판이 뜨기 전에 미리 켜 둔다
-  ['touchend', 'click'].forEach(function (n) { document.addEventListener(n, function () { if (sfxOn() && (!AC || AC.state !== 'running')) actx(); }, true); });
+  // 아이폰은 다른 앱에 다녀온 뒤 소리 장치가 되살아나지 않거나, 켜져 있다면서 시계가 멈춰 있을 때가 있다. 그러면 새로 만든다
+  var AC_SEEN = null;
+  function reviveAudio() {
+    if (!sfxOn() && !bgmOn()) return;
+    var now = performance.now();
+    if (AC && AC_SEEN && AC_SEEN.ac === AC && now - AC_SEEN.at > 400 && AC.currentTime === AC_SEEN.t) {
+      var old = AC, music = !!BGM.timer; bgmStop(); AC = null;
+      try { var p = old.close(); if (p && p.catch) p.catch(function () { }); } catch (e) { }
+      actx(); if (music) bgmStart();
+    } else if (!AC || AC.state !== 'running') actx();
+    if (AC && (!AC_SEEN || AC_SEEN.ac !== AC || AC.currentTime !== AC_SEEN.t)) AC_SEEN = { ac: AC, t: AC.currentTime, at: now };
+  }
+  ['touchend', 'click'].forEach(function (n) { document.addEventListener(n, reviveAudio, true); });
   document.addEventListener('keydown', function (e) {
     if (!typingField(e.target) || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key.length === 1 || e.key === 'Process' || e.key === 'Backspace' || e.key === 'Enter') sfx(keyKind(e));
