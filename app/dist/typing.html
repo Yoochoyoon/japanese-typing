@@ -3905,11 +3905,10 @@ window.JP_LEVELS = {
     updateTarget();
     var cpm = Math.round(P.keys / (ms / 60000)), acc = Math.round(ok / total * 100);
     sfx(ok < total ? 'bad' : 'ok');
-    if (!ask) {   // 틀린 곳을 볼 수 있게 멈춘다
+    if (!ask) {   // 틀린 곳을 볼 수 있게 멈춘다. 타자만 치는 중이라 AI 설명은 만들지 않는다
       typedOnly();
-      $('#stage').innerHTML = '<div class="msg">타수 <b>' + cpm + '</b> · 정확도 <b>' + acc + '%</b></div>' + aiExplainHtml() +
+      $('#stage').innerHTML = '<div class="msg">타수 <b>' + cpm + '</b> · 정확도 <b>' + acc + '%</b></div>' +
         '<div class="row"><button class="btn primary" id="nextBtn">다음<span class="pc"> 문장 (Enter)</span></button></div>';
-      aiExplainBind(inp.value, b.m === 'text' ? P.cur.text : P.cur.reading);
       $('#nextBtn').onclick = nextSentence; $('#nextBtn').focus(); requestAnimationFrame(keepInputVisible);
       return;
     }
