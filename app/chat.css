@@ -44,6 +44,13 @@
 .cg-review .fix b { color: var(--accent); }
 .cg-acts { display: flex; flex-wrap: wrap; gap: 8px; margin: 20px 0 8px; }
 
+.cg-judge { margin: 0 auto; }
+.cg-judge table { width: 100%; border-collapse: collapse; font-size: 15px; }
+.cg-judge th, .cg-judge td { text-align: left; font-weight: 400; padding: 8px 6px 8px 0; border-bottom: 1px solid var(--line); }
+.cg-judge td:last-child { white-space: nowrap; }
+.cg-judge small { color: var(--muted); font-size: 13px; }
+.cg-judge .no { color: var(--bad); }
+
 /* 대화 */
 .cg-play { display: grid; grid-template-columns: minmax(260px, 2fr) minmax(0, 3fr); height: 100vh; height: var(--vvh, 100dvh); }
 .cg-top .cg-bust { height: min(62%, 460px); bottom: 128px; }

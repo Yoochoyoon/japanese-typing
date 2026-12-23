@@ -5,7 +5,7 @@
 import os
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SCRIPTS = ('chatstory.js', 'chatrules.js', 'chatgame.js')
+SCRIPTS = ('chatstory.js', 'chatrules.js', 'chattest.js', 'chatgame.js')
 
 # 아티팩트의 AI(보는 사람의 Claude)를 게임의 ask 함수로 이어 준다
 BOOT = """{

@@ -61,11 +61,14 @@
           var last = who.stages[who.stages.length - 1], open = S.all || S.done[last.id];
           return '<li><button type="button" id="cgFree"' + (open ? '' : ' disabled') + '><b>자유 대화</b><span>' + (open ? '오늘 ' + freeLeft() + '번 남음' : '🔒 결말을 보면 열려요') + '</span></button></li>';
         })() + '</ol>' +
-        (api.test ? '<label class="cg-check"><input type="checkbox" id="cgAll"' + (S.all ? ' checked' : '') + '> 테스트: 모든 단계 열기</label>' : '') +
+        (api.test ? '<label class="cg-check"><input type="checkbox" id="cgAll"' + (S.all ? ' checked' : '') + '> 테스트: 모든 단계 열기</label><p><button type="button" id="cgJudge">판정 시험</button></p>' : '') +
         '<label class="cg-check"><input type="checkbox" id="cgTimer"' + (S.noTimer ? '' : ' checked') + '> 답장 시간 재기 <span>(늦으면 호감도가 조금 내려가요)</span></label>' +
         '<p class="cg-small">답장은 AI에게 보내서 판정해요. 진짜 이름, 연락처, 주소는 쓰지 마세요. 대화 내용은 저장하지 않아요.</p></div></div>';
       $('#cgTimer').onchange = function () { S.noTimer = !this.checked; keep(); };
-      if (api.test) $('#cgAll').onchange = function () { S.all = this.checked; keep(); home(); };
+      if (api.test) {
+        $('#cgAll').onchange = function () { S.all = this.checked; keep(); home(); };
+        $('#cgJudge').onclick = function () { stop(); root.ChatTest.open(el, who, api, home); window.scrollTo(0, 0); };
+      }
       $('#cgFree').onclick = freeTalk;
       el.querySelectorAll('[data-stage]').forEach(function (b) { b.onclick = function () { play(+b.dataset.stage); }; });
     }
