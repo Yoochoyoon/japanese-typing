@@ -350,6 +350,23 @@
     tt.style.setProperty('--kb', Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) + 'px');   // 자판이 화면을 덮는 브라우저(아이폰)에서 덮인 높이
     keepInputVisible();
   }
+  // 아이폰은 확정(確定)하지 않은 글자를 새로 잡은 입력 칸에 넣어 버린다. 앞 칸을 먼저 놓아 확정시키고, 그래도 딸려 온 글자는 지운다.
+  function moveInput(to, left) {
+    if (NARROW && left) {
+      var t0 = performance.now(), seen = false, gone = '';
+      to.addEventListener('input', function () {
+        var v = to.value, n; if (!v) return;
+        if (gone) {                                          // 지운 글자를 자판이 되살린 경우
+          if (v.indexOf(gone) === 0 && (v.length > gone.length || gone.length > 1)) to.value = v.slice(gone.length); else gone = '';
+          return;
+        }
+        if (seen) return; seen = true;
+        for (n = Math.min(v.length, left.length); n > 0 && left.slice(-n) !== v.slice(0, n); n--);
+        if (n > 1 || n && performance.now() - t0 < 400) { gone = v.slice(0, n); to.value = v.slice(n); }
+      });
+    }
+    to.focus();
+  }
   function keepInputVisible() {
     var t = document.activeElement, vv = window.visualViewport;
     if (!NARROW || !vv || !(typingField(t) || (t && t.id === 'nextBtn'))) return;
@@ -922,7 +939,7 @@
     var al = align(arr, b.c), ok = al.matches, total = b.c.length + al.ins;   // 덧붙인 글자는 감점
     recordChars(al, b);
     P.res = { ms: ms, keys: keys, correct: ok, total: total };
-    var inp = $('#typeIn'); inp.disabled = true;
+    var inp = $('#typeIn'), left = inp.value; if (NARROW) inp.blur(); inp.disabled = true;
     updateTarget();
     var cpm = Math.round(P.keys / (ms / 60000)), acc = Math.round(ok / total * 100);
     sfx(ok < total ? 'bad' : 'ok');
@@ -934,7 +951,7 @@
       '<div id="fb"></div>';
     if (ok < total) aiExplainBind(inp.value, b.m === 'text' ? P.cur.text : P.cur.reading);
     if (ok === total) view.querySelector('.prac').classList.add('allok');
-    var m = $('#mIn'); m.focus(); requestAnimationFrame(keepInputVisible);
+    var m = $('#mIn'); moveInput(m, left); requestAnimationFrame(keepInputVisible);
     m.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); e.stopPropagation(); submitMeaning(); } });
     $('#mOk').onclick = submitMeaning;
     $('#mUnknown').onclick = giveUp;
@@ -1561,7 +1578,7 @@
       '<div class="lines" id="kLines" style="cursor:text"><div class="kana-row" id="kRow" lang="ja"></div>' +
       '<div class="row" style="padding:0 12px"><div class="kana-typed" id="kTyped" aria-live="polite"></div><span class="rom" id="kRom"></span></div>' +
       '<input class="kana-in" id="kIn" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="로마자 입력"><div class="kana-tap">여기를 누르면 자판이 열려요</div></div>' +
-      '<div class="kana-goal">정확도 ' + tacc() + '%를 넘으면 다음 단계가 열려요. 영문 자판에서 로마자로 치세요.</div>' +
+      '<div class="kana-goal">정확도 ' + tacc() + '%를 넘으면 다음 단계가 열려요. 영문 자판의 로마자나 일본어 자판의 가나, 둘 다 돼요.</div>' +
       '<div class="pc" style="margin-top:8px">' + keyboardHtml() + '<div class="finger" id="kFinger"></div></div>' +
       '<div class="hint pc" style="margin-top:4px">영문(A) 상태에서 로마자로 치세요. 일본어 IME로 가나를 직접 쳐도 맞으면 넘어가요. 화면을 누르면 입력이 다시 잡혀요.</div></div>';
     if (NARROW) window.scrollTo(0, 0);
@@ -1580,10 +1597,20 @@
   function kanaCands(x) { return JP_DATA.ROMA[x] || []; }
   // 폰에서는 타수를 재기 어려우므로 정확도만 본다
   function kanaGoal(sep) { return (NARROW ? '정확도 ' : tcpm() + '타' + sep) + tacc() + '%'; }
-  // 폰 자판은 영문도 '조합 중'으로 보내고, 조합 중에 칸을 비우면 앞 글자가 되살아나기도 한다.
-  // 그래서 조합 중에는 칸을 비우지 않고 이미 쓴 글자 수(K.used)만 기억하고, 조합이 끝나면 비운다.
+  // 폰 자판은 영문도 '조합 중'으로 보내거나(안드로이드) 조합 중인데 아니라고 하기도 하고(아이폰), 조합 중에 칸을 비우면 앞 글자가 되살아나기도 한다.
+  // 그래서 폰에서는 칸을 비우지 않고 이미 쓴 글자 수(K.used)만 기억한다. PC는 조합이 끝나면 비운다.
+  var KEY_ROWS = ['あいうえおぁぃぅぇぉゔ', 'かきくけこがぎぐげご', 'さしすせそざじずぜぞ', 'たちつてとっだぢづでど', 'なにぬねの', 'はひふへほばびぶべぼぱぴぷぺぽ', 'まみむめも', 'やゆよゃゅょ', 'らりるれろ', 'わをんゎー'];
+  function keyRow(c) { for (var i = 0; i < KEY_ROWS.length; i++) if (KEY_ROWS[i].indexOf(c) >= 0) return i; return -1; }
+  // 폰의 가나 자판은 し→しゆ→しゅ, か→き, は→ば처럼 같은 글쇠 안에서 글자를 바꿔 가며 만든다. 글쇠가 맞으면 아직 치는 중으로 본다.
+  function kanaOnWay(v, target) {
+    v = Kana.kataToHira(v); target = Kana.kataToHira(target);
+    if (v.length > target.length) return false;
+    for (var i = 0; i < v.length; i++) if (v[i] !== target[i] && (keyRow(v[i]) < 0 || keyRow(v[i]) !== keyRow(target[i]))) return false;
+    return true;
+  }
   function kanaHandle(inp, composing) {
     if (!K || K.i >= K.items.length) return;
+    if (NARROW) composing = true;
     var all = inp.value.replace(/\s+/g, '');
     if (all.length > K.len) K.ins += all.length - K.len;   // 폰 자판은 어떤 키인지 알려 주지 않아서 늘어난 글자로도 센다(PC는 keydown 쪽이 같거나 크다)
     K.len = all.length; K.used = Math.min(K.used, all.length); K.keys = Math.max(K.kd, K.ins);
@@ -1597,6 +1624,10 @@
         if (!K.han) { K.han = true; toast('한글 자판이에요. 영문 자판으로 바꿔 주세요.'); }
         if (!composing) used();
         return;
+      }
+      if (NARROW && !kanaOnWay(v, target)) {                 // 다른 글쇠를 눌렀거나, 잘못 친 글자 뒤에 이어 침
+        var fixed = Kana.kataToHira(v).slice(-target.length) === Kana.kataToHira(target);
+        used(); kanaTypo(v); if (fixed) kanaOk(); return;
       }
       if (composing) { K.typed = ''; K.comp = v; K.bad = false; kanaRender(); return; }   // は → ば 처럼 아직 만드는 중
       used(); kanaTypo(v); return;
@@ -1622,8 +1653,8 @@
   }
   function kanaRender() {
     var row = '', j, x;
-    for (j = Math.max(0, K.i - (NARROW ? 1 : 2)); j < K.i; j++) row += '<span class="kc done">' + esc(K.items[j]) + '</span>';
-    for (j = K.i; j < Math.min(K.items.length, K.i + (NARROW ? 4 : 6)); j++) row += '<span class="kc' + (j === K.i ? ' now' : '') + '">' + esc(K.items[j]) + '</span>';
+    for (j = Math.max(0, K.i - (NARROW ? 1 : 2)); j < K.i; j++) row += '<span class="kc done' + (K.items[j].length > 1 ? ' two' : '') + '">' + esc(K.items[j]) + '</span>';
+    for (j = K.i; j < Math.min(K.items.length, K.i + (NARROW ? 4 : 6)); j++) row += '<span class="kc' + (j === K.i ? ' now' : '') + (K.items[j].length > 1 ? ' two' : '') + '">' + esc(K.items[j]) + '</span>';
     $('#kRow').innerHTML = row;
     x = K.items[K.i];
     var cands = kanaCands(x), cand = cands.filter(function (c) { return c.indexOf(K.typed) === 0; })[0] || cands[0] || '';
@@ -1893,6 +1924,7 @@
     return h;
   }
   function longRender() {
+    var was = $('#ltIn'); if (was && NARROW) was.blur();     // 확정하지 않은 글자를 앞줄에서 끝낸다
     var html = '', j, ln, r, near = NARROW ? 1 : 2;   // 폰은 앞뒤 한 줄씩만
     for (j = Math.max(0, L.i - near); j < L.i; j++) {
       ln = L.lines[j]; r = L.res[j];
@@ -1904,7 +1936,7 @@
     $('#ltLines').innerHTML = html;
     $('#ltN').textContent = Math.min(L.i + 1, L.lines.length);
     var inp = $('#ltIn'); if (!inp) return;
-    inp.value = L.raw; inp.focus(); requestAnimationFrame(keepInputVisible);
+    inp.value = L.raw; moveInput(inp, L.left); L.left = ''; requestAnimationFrame(keepInputVisible);
     inp.addEventListener('keydown', function (e) {
       if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); e.stopPropagation(); longCommit(); return; }
       if (e.key === 'PageUp') { e.preventDefault(); longMove(-1); return; }
@@ -1912,7 +1944,10 @@
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key.length === 1 || e.key === 'Process') { L.kd++; L.keys = Math.max(L.kd, L.ins); if (!L.start) L.start = performance.now(); }
     });
-    inp.addEventListener('input', function () { if (!L.start) L.start = performance.now();
+    var at = L.i;
+    inp.addEventListener('input', function () {
+      if (!L || L.i !== at) return;                          // 줄이 넘어간 뒤 앞줄에서 늦게 확정된 글자
+      if (!L.start) L.start = performance.now();
       if (inp.value.length > L.raw.length) { L.ins += inp.value.length - L.raw.length; L.keys = Math.max(L.kd, L.ins); }   // 폰 자판은 키 이름을 알려 주지 않는다
       L.raw = inp.value; longLive();
     });
@@ -1953,12 +1988,12 @@
     recordChars(a, { m: 'text', d: tg.d });
     sfx(a.matches >= tot ? 'ok' : 'bad');
     L.res[L.i] = { ok: a.matches, tot: tot, acc: Math.round(a.matches / tot * 100), html: marksHtml(a, tg.d, '') };
-    L.raw = ''; L.i++; save();
+    L.left = L.raw; L.raw = ''; L.i++; save();
     if (L.i >= L.lines.length) longFinish(); else longRender();
   }
   function longMove(d) {
     var n = L.i + d; if (n < 0 || n > L.lines.length) return;
-    L.i = n; L.raw = '';
+    L.left = L.raw; L.i = n; L.raw = '';
     if (L.i >= L.lines.length) longFinish(); else longRender();
   }
   function longFinish() {
@@ -2079,7 +2114,7 @@
       used = back ? prev.length : 0; if (!back && v) prev = '';
     }
     inp.raw = function () { return inp.value.slice(used); };
-    inp.done = function () { prev = comp ? inp.value : ''; used = 0; inp.value = ''; };
+    inp.done = function () { prev = comp || NARROW ? inp.value : ''; used = 0; inp.value = ''; };
     $('#gf').addEventListener('mousedown', function (e) { e.preventDefault(); inp.focus(); });
     inp.addEventListener('keydown', function (e) {
       if (e.key.length === 1 || e.key === 'Process') G && G.keys++;
