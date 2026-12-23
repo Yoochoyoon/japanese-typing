@@ -42,11 +42,11 @@
 
   function mount(el, api) {
     var who = Story.who[0], S = api.load() || {}, G = null, raf = 0;
-    S.done = S.done || {};
+    S.done = S.done || {}; S.free = S.free || { day: '', n: 0 };
     var phone = window.matchMedia && matchMedia('(pointer: coarse)').matches;
     el.classList.add('cg');
     function $(s) { return el.querySelector(s); }
-    function keep() { api.save({ done: S.done, noTimer: !!S.noTimer }); }
+    function keep() { api.save({ done: S.done, noTimer: !!S.noTimer, free: S.free, all: !!S.all }); }
 
     /* ---------- 첫 화면 ---------- */
     function home() {
@@ -55,19 +55,52 @@
         '<h1>시오리와 채팅</h1><p class="cg-lead"><b lang="ja">' + esc(who.name) + '</b> ' + esc(who.ko) + '<br>' + esc(who.intro) + '</p>' +
         '<p>메시지에 일본어로 직접 답장하세요. 분위기, 말투, 오타, 답장 시간에 따라 호감도가 오르내려요. 0이 되면 그 단계를 처음부터 다시 해요. 한 단계를 통과하면 다음 단계가 열려요.</p>' +
         '<ol class="cg-stages">' + who.stages.map(function (s, n) {
-          var d = S.done[s.id], open = !n || !!S.done[who.stages[n - 1].id], ready = open && s.scenes.length;   // 앞 단계를 통과해야 열린다
+          var d = S.done[s.id], open = !n || S.all || !!S.done[who.stages[n - 1].id], ready = open && s.scenes.length;   // 앞 단계를 통과해야 열린다
           return '<li><button type="button" data-stage="' + n + '"' + (ready ? '' : ' disabled') + '><b>' + esc(s.name) + '</b><span>' + (!open ? '🔒 아직 열리지 않았어요' : !ready ? '다음 이야기를 쓰는 중이에요' : d ? '최고 호감도 ' + d.best : '시작하기') + '</span></button></li>';
-        }).join('') + '</ol>' +
+        }).join('') + (function () {
+          var last = who.stages[who.stages.length - 1], open = S.all || S.done[last.id];
+          return '<li><button type="button" id="cgFree"' + (open ? '' : ' disabled') + '><b>자유 대화</b><span>' + (open ? '오늘 ' + freeLeft() + '번 남음' : '🔒 결말을 보면 열려요') + '</span></button></li>';
+        })() + '</ol>' +
+        (api.test ? '<label class="cg-check"><input type="checkbox" id="cgAll"' + (S.all ? ' checked' : '') + '> 테스트: 모든 단계 열기</label>' : '') +
         '<label class="cg-check"><input type="checkbox" id="cgTimer"' + (S.noTimer ? '' : ' checked') + '> 답장 시간 재기 <span>(늦으면 호감도가 조금 내려가요)</span></label>' +
         '<p class="cg-small">답장은 AI에게 보내서 판정해요. 진짜 이름, 연락처, 주소는 쓰지 마세요. 대화 내용은 저장하지 않아요.</p></div></div>';
       $('#cgTimer').onchange = function () { S.noTimer = !this.checked; keep(); };
+      if (api.test) $('#cgAll').onchange = function () { S.all = this.checked; keep(); home(); };
+      $('#cgFree').onclick = freeTalk;
       el.querySelectorAll('[data-stage]').forEach(function (b) { b.onclick = function () { play(+b.dataset.stage); }; });
+    }
+
+    /* ---------- 자유 대화 ---------- */
+    function today() { var d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+    function freeLeft() { return S.free.day === today() ? Math.max(0, R.FREE_DAY - S.free.n) : R.FREE_DAY; }
+    function freeTalk() {
+      var g = screen({ name: '자유 대화', scenes: [], seconds: 0 }, -1);
+      g.free = true; g.limit = 0; el.dataset.free = '1'; face('happy');
+      add('cg-note', '여기부터는 AI가 지은 말이에요. 벌점은 없고, 틀린 말이 있을 수 있어요.');
+      herLines(g, who.free.hello, function () { freeTurn(g); });
+    }
+    function freeTurn(g) {
+      var left = freeLeft(); $('#cgStep').textContent = '오늘 남은 대화 ' + left + '번'; g.busy = false; g.run = left > 0;
+      $('#cgSend').disabled = !left;
+      if (!left) add('cg-note', '오늘은 여기까지예요. 내일 또 이야기해요.'); else if (!phone) $('#cgText').focus();
+    }
+    function freeSend(g, text, row) {
+      wait(g, function (ask) { return R.free(ask, who, g.hist, text); }).then(function (line) {
+        if (g.dead) return;
+        S.free = { day: today(), n: R.FREE_DAY - freeLeft() + 1 }; keep(); g.log.push(1);
+        g.hist.push({ from: 'me', text: text }); herLines(g, [line], function () { freeTurn(g); });
+      }, function (e) { if (!g.dead) giveBack(g, text, row, e); });
     }
 
     /* ---------- 대화 화면 ---------- */
     function play(n) {
-      stop(); el.dataset.view = 'play';
-      var st = who.stages[n];
+      var st = who.stages[n], g = screen(st, n);
+      face('calm'); meter(); $('#cgHint').disabled = true;
+      raf = setInterval(tick, 250);
+      herLines(g, st.scenes[0].her, function () { yourTurn(g); }, st.scenes[0].when);
+    }
+    function screen(st, n) {
+      stop(); el.dataset.view = 'play'; delete el.dataset.free;
       var g = G = { n: n, st: st, i: 0, aff: R.START, hist: [], log: [], sec: 0, run: false, busy: false, hint: 0, rejudged: false, ctl: null, limit: S.noTimer ? 0 : Math.round(st.seconds * (phone ? 1.5 : 1)), last: performance.now() };
       el.innerHTML = '<div class="cg-play"><section class="cg-top">' + room() + '<button type="button" class="cg-exit" id="cgExit">나가기</button><div class="cg-bust" id="cgBust"></div>' +
         '<div class="cg-info"><div class="cg-name"><b lang="ja">' + esc(who.name) + '</b><span>' + esc(st.name) + '</span></div>' +
@@ -76,19 +109,18 @@
         '<section class="cg-chat"><div class="cg-log" id="cgLog" role="log" aria-live="polite" tabindex="0"></div>' +
         '<div class="cg-foot"><p class="cg-msg" id="cgMsg" role="status" hidden></p><div class="cg-hint" id="cgHintBox" hidden></div>' +
         '<form class="cg-form" id="cgForm"><button type="button" id="cgHint">힌트</button><textarea id="cgText" rows="1" maxlength="' + R.MAX_LEN + '" lang="ja" enterkeyhint="send" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="일본어 답장" placeholder="일본어로 답장 쓰기"></textarea><button type="submit" id="cgSend">보내기</button></form></div></section></div>';
-      face('calm'); meter(); $('#cgSend').disabled = $('#cgHint').disabled = true;
+      $('#cgSend').disabled = true;
       var ta = $('#cgText');
       $('#cgExit').onclick = function () {
         if (!g.log.length && !ta.value) { home(); return; }
-        msg('나가면 이 단계는 처음부터 다시 해요. <button type="button" id="cgOut">나가기</button> <button type="button" id="cgStay">계속하기</button>', true);
+        msg('' + (g.free ? '나가면 지금 대화는 사라져요.' : '나가면 이 단계는 처음부터 다시 해요.') + ' <button type="button" id="cgOut">나가기</button> <button type="button" id="cgStay">계속하기</button>', true);
         $('#cgOut').onclick = home; $('#cgStay').onclick = function () { msg(''); };
       };
       $('#cgForm').onsubmit = function (e) { e.preventDefault(); send(g); };
       $('#cgHint').onclick = function () { hint(g); };
       ta.oninput = function () { grow(ta); };
       ta.onkeydown = function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); send(g); } };
-      raf = setInterval(tick, 250);
-      herLines(g, st.scenes[0].her, function () { yourTurn(g); });
+      return g;
     }
     function stop() { clearInterval(raf); if (G) { G.dead = true; if (G.ctl) G.ctl.abort(); } G = null; }
     function grow(t) { t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight + 2, 120) + 'px'; }
@@ -110,7 +142,8 @@
       t.textContent = !g.run ? '' : reading ? '시계 멈춤' : late ? '답장이 늦었어요' : '남은 시간 ' + Math.floor(left / 60) + ':' + ('0' + left % 60).slice(-2);
     }
 
-    function herLines(g, lines, then) {
+    function herLines(g, lines, then, when) {
+      if (when) add('cg-note cg-when', esc(when));
       var k = 0, slow = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1;
       (function next() {
         if (g.dead) return;
@@ -147,29 +180,38 @@
       g.busy = true; g.run = false; msg(''); $('#cgHintBox').hidden = true; $('#cgSend').disabled = $('#cgHint').disabled = true;
       // 자판이 조합 중이던 글자를 끝낸 다음 비운다. 순서가 바뀌면 지운 글자가 되살아난다
       ta.blur(); ta.value = ''; grow(ta);
-      setTimeout(function () { if (ta.value.trim() === text) { ta.value = ''; grow(ta); } if (!phone && !g.dead) ta.focus(); }, 60);
+      setTimeout(function () { if (g.busy && ta.value.trim() === text) { ta.value = ''; grow(ta); } if (!phone && !g.dead) ta.focus(); }, 60);
       var row = add('cg-row me', '<div class="cg-b" lang="ja">' + esc(text) + '</div><span class="cg-read">읽음</span>');
+      if (g.free) { freeSend(g, text, row); return; }
       judge(g, { text: text, row: row, late: R.lateGrade(g.sec, g.limit), over: Math.round(g.sec - g.limit), example: g.hint > 1, before: g.aff, hist: g.hist.slice() }, false);
     }
 
-    function judge(g, t, again) {
-      var ctl = g.ctl = new AbortController(), wait = add('cg-note', '답장을 읽고 있어요…'), slow = setTimeout(function () {
-        wait.innerHTML = '답장이 오래 걸려요. <button type="button">그만 기다리기</button>'; wait.querySelector('button').onclick = function () { ctl.abort(); };
+    // AI를 기다리는 동안 알림을 보여 주고, 오래 걸리면 그만둘 수 있게 한다
+    function wait(g, job) {
+      var ctl = g.ctl = new AbortController(), w = add('cg-note', '답장을 읽고 있어요…'), slow = setTimeout(function () {
+        w.innerHTML = '답장이 오래 걸려요. <button type="button">그만 기다리기</button>'; w.querySelector('button').onclick = function () { ctl.abort(); };
       }, 15000);
+      function end() { clearTimeout(slow); w.remove(); }
       var gone = new Promise(function (_, no) { ctl.signal.addEventListener('abort', function () { no({ code: 'cancelled' }); }); });
-      Promise.race([gone, R.judge(function (p) { return api.ask(p, ctl.signal); }, who, g.st, g.i, t.hist, t.text, again)]).then(function (v) {
-        clearTimeout(slow); wait.remove(); if (g.dead) return;
+      return Promise.race([gone, job(function (p) { return api.ask(p, ctl.signal); })]).then(function (v) { end(); return v; }, function (e) { end(); throw e; });
+    }
+    // 보내지 못한 답장은 되돌려 놓고, 벌점 없이 다시 보내게 한다
+    function giveBack(g, text, row, e) {
+      row.remove(); g.busy = false; g.run = true; g.last = performance.now();
+      $('#cgSend').disabled = false; $('#cgHint').disabled = g.hint > 1;
+      var ta = $('#cgText'); if (!ta.value) { ta.value = text; grow(ta); }
+      msg(esc(errText(e)));
+    }
+    function judge(g, t, again) {
+      wait(g, function (ask) { return R.judge(ask, who, g.st, g.i, t.hist, t.text, again); }).then(function (v) {
+        if (g.dead) return;
         t.v = v; t.s = R.score(g.st, v, t.late, t.example); g.aff = R.clamp(t.before + t.s.delta); meter();
         face(t.s.loss >= 8 ? 'worry' : v.warm ? 'happy' : t.s.loss ? 'calm' : 'shy');
         verdict(g, t);
       }, function (e) {
-        clearTimeout(slow); wait.remove(); if (g.dead) return;
+        if (g.dead) return;
         if (again) { g.rejudged = false; verdict(g, t); msg(esc(errText(e))); return; }
-        // 보내지 못한 답장은 되돌려 놓고, 벌점 없이 다시 보내게 한다
-        t.row.remove(); g.busy = false; g.run = true; g.last = performance.now();
-        $('#cgSend').disabled = false; $('#cgHint').disabled = g.hint > 1;
-        var ta = $('#cgText'); if (!ta.value) { ta.value = t.text; grow(ta); }
-        msg(esc(errText(e)));
+        giveBack(g, t.text, t.row, e);
       });
     }
     function errText(e) {
@@ -203,12 +245,14 @@
       if (re) re.onclick = function () { g.rejudged = true; t.again = true; bar.remove(); d.remove(); g.aff = t.before; meter(); judge(g, t, true); };
       function go() {
         d.open = false; g.hist.push({ from: 'me', text: t.text });
-        var line = v.boundary ? who.refuse : v.reaction || g.st.scenes[g.i].reply;
+        var line = v.boundary ? (g.n < 2 ? who.refuse : who.refuseCasual) : v.reaction || g.st.scenes[g.i].reply;
         g.i++;
         var next = !end ? g.st.scenes[g.i].her : g.aff >= R.HIGH ? g.st.endHigh : g.st.endLow;
-        herLines(g, [line].concat(next), function () {
-          if (!end) { yourTurn(g); return; }
-          var b = add('cg-next', '<button type="button" class="main">결과 보기</button>'); b.firstChild.onclick = function () { result(g, true); };
+        herLines(g, [line], function () {
+          herLines(g, next, function () {
+            if (!end) { yourTurn(g); return; }
+            var b = add('cg-next', '<button type="button" class="main">결과 보기</button>'); b.firstChild.onclick = function () { result(g, true); };
+          }, end ? '' : g.st.scenes[g.i].when);
         });
       }
     }
@@ -220,15 +264,16 @@
       var list = g.log.filter(function (x) { return x.s.loss || x.v.fixed; });
       var n = g.n; stop(); el.dataset.view = 'result';
       el.innerHTML = '<div class="cg-result"><div class="cg-hero">' + room() + '<div class="cg-bust">' + bust(!ok ? 'worry' : high ? 'happy' : 'calm') + '</div></div><div class="cg-side">' +
-        '<h1>' + (!ok ? '호감도가 0이 됐어요' : esc(st.name) + (high ? ' 대성공' : ' 통과')) + '</h1><p class="cg-lead">' + esc(!ok ? st.resultFail : high ? st.resultHigh : st.resultLow) + '</p>' +
+        '<h1>' + (!ok ? '호감도가 0이 됐어요' : esc((high ? st.titleHigh : st.titleLow) || st.name + (high ? ' 대성공' : ' 통과'))) + '</h1><p class="cg-lead">' + esc(!ok ? st.resultFail : high ? st.resultHigh : st.resultLow) + '</p>' +
         '<p class="cg-final">마지막 호감도 <b>' + g.aff + '</b></p>' +
         (list.length ? '<h2>다시 볼 답장</h2><ul class="cg-review">' + list.map(function (x) {
           var w = R.KINDS.map(function (k) { return k === 'late' ? (x.late ? '답장이 늦었어요.' : '') : x.v.why[k]; }).filter(Boolean).join(' ');
           return '<li><p class="q" lang="ja">' + esc(x.her) + '</p><p lang="ja">나: ' + esc(x.you) + '</p>' + (x.v.fixed && !x.v.boundary ? '<p class="fix"><b lang="ja">' + esc(x.v.fixed) + '</b><br>' + esc(x.v.fixedKo) + '</p>' : '') + (w ? '<p>' + esc(w) + '</p>' : '') + '</li>';
         }).join('') + '</ul>' : '<p>고칠 답장이 하나도 없었어요.</p>') +
-        '<div class="cg-acts"><button type="button" class="main" id="cgAgain">' + (ok ? '다시 하기' : '이 단계 처음부터') + '</button><button type="button" id="cgHome">첫 화면</button><button type="button" id="cgCopy">판정 기록 복사</button></div>' +
+        '<div class="cg-acts">' + (ok ? '<button type="button" class="main" id="cgGo">' + (who.stages[n + 1] ? '다음 단계: ' + esc(who.stages[n + 1].name) : '자유 대화 하기') + '</button>' : '') + '<button type="button"' + (ok ? '' : ' class="main"') + ' id="cgAgain">' + (ok ? '다시 하기' : '이 단계 처음부터') + '</button><button type="button" id="cgHome">첫 화면</button><button type="button" id="cgCopy">판정 기록 복사</button></div>' +
         '<p class="cg-small" id="cgCopied" role="status">판정이 이상했다면 기록을 복사해서 알려 주세요.</p></div></div>';
       el.scrollTop = 0; window.scrollTo(0, 0);
+      if (ok) $('#cgGo').onclick = function () { if (who.stages[n + 1]) play(n + 1); else freeTalk(); };
       $('#cgAgain').onclick = function () { play(n); }; $('#cgHome').onclick = home;
       $('#cgCopy').onclick = function () {
         var txt = '[' + st.name + '] 호감도 ' + g.aff + '\n' + g.log.map(function (x, i) {

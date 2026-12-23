@@ -7,6 +7,16 @@ const V = (o) => Object.assign({ mood: 0, tone: 0, typo: 0, warm: false, boundar
 const J = (o) => JSON.stringify(Object.assign({ mood: 0, tone: 0, typo: 0, why: {}, fixed: '', reaction: 'はい。' }, o));
 
 (async () => {
+  await ok('다섯 단계 모두 이야기가 있다', () => who.stages.forEach((s) => assert.equal(s.scenes.length, 6, s.name)));
+  await ok('자유 대화: 깨진 답은 한 번만 더 부르고, 선 넘는 말은 써 둔 거절로 답한다', async () => {
+    let c = 0; await assert.rejects(R.free(() => { c++; return '?'; }, who, [], 'はい'), (e) => e.code === 'bad_answer'); assert.equal(c, 2);
+    assert.equal(await R.free(() => '{"text":"x","boundary":true}', who, [], 'はい'), who.refuseCasual);
+    assert.deepEqual(await R.free(() => '{"text":"うん","kana":"うん","ko":"응"}', who, [], 'はい'), ['うん', 'うん', '응']);
+  });
+  await ok('단계마다 프롬프트에 자기 기준과 예외가 들어간다', () => {
+    who.stages.forEach((s) => s.scenes.forEach((c, i) => { const p = R.prompt(who, s, i, [], 'はい'); assert.ok(!p.includes('undefined')); assert.ok(p.includes(s.card.mood2)); if (c.toneNote) assert.ok(p.includes(c.toneNote)); }));
+    assert.ok(who.stages[2].scenes[0].toneNote && who.stages[3].scenes[5].toneNote);
+  });
   await ok('단계 5개, 비율 합은 100', () => {
     assert.equal(who.stages.length, 5);
     who.stages.forEach((s) => assert.equal(R.KINDS.reduce((a, k) => a + s.weight[k], 0), 100, s.name));

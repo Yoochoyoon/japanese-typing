@@ -14,6 +14,7 @@ BOOT = """{
   const getSample = () => sample || (sample = window.claude ? window.claude.use('sample') : Promise.resolve(null));
   if (window.claude) getSample();
   ChatGame.mount(document.getElementById('app'), {
+    test: true,
     async ask(prompt, signal) {
       const s = await getSample();
       if (!s) throw { code: 'no_ai' };
