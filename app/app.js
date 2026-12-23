@@ -2314,6 +2314,23 @@
     }, 200);
   }
 
+  /* ---------- 홈 화면에 추가 (폰) ---------- */
+  var INSTALL = null;                                        // 안드로이드 크롬이 주는 설치 창
+  window.addEventListener('beforeinstallprompt', function (e) { if (!NARROW) return; e.preventDefault(); INSTALL = e; if (current === 'settings') { var b = $('#insBtn'); if (b) b.hidden = false; } });
+  function asApp() { return navigator.standalone === true || !!(window.matchMedia && matchMedia('(display-mode: standalone)').matches); }
+  function installCardHtml() {
+    if (!NARROW || asApp() || !document.querySelector('link[rel=manifest]')) return '';
+    var ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
+    return '<div class="card" style="margin-top:16px"><h2>홈 화면에 추가</h2>' +
+      '<p>' + (ios ? 'Safari에서 이 페이지를 열고 <b>공유 버튼</b> → <b>홈 화면에 추가</b>를 누르세요.' : 'Chrome에서 이 페이지를 열고 <b>⋮ 메뉴</b> → <b>홈 화면에 추가</b>를 누르세요.') + '</p>' +
+      '<p class="hint">아이콘으로 바로 열리고 주소창이 없어져 화면이 넓어져요. 카카오톡 같은 앱 안에서 열었다면 먼저 ' + (ios ? 'Safari' : 'Chrome') + '로 여세요. 추가한 뒤 처음 열 때는 로그인이 한 번 더 필요할 수 있어요.</p>' +
+      '<button class="btn primary" id="insBtn"' + (INSTALL ? '' : ' hidden') + '>홈 화면에 추가</button></div>';
+  }
+  function bindInstall() {
+    var b = $('#insBtn'); if (!b) return;
+    b.onclick = function () { if (!INSTALL) return; INSTALL.prompt(); INSTALL = null; b.hidden = true; };
+  }
+
   /* ---------- 환경 설정 ---------- */
   function renderSettings() {
     var st = S.settings;
@@ -2332,7 +2349,7 @@
       '<label class="row"><input type="checkbox" id="sKey"' + (st.keySound !== false ? ' checked' : '') + '> 칠 때 키보드 소리</label>' +
       '<label class="row pc"><input type="checkbox" id="sHover"' + (st.hoverSound !== false ? ' checked' : '') + '> 마우스를 올릴 때 소리</label>' +
       '<p class="hint">소리와 음악은 처음 화면 위쪽의 🔊 · ♪ 버튼으로 켜고 꺼요.</p></div></div>' +
-      aiCardHtml() + '</div></div>';
+      aiCardHtml() + installCardHtml() + '</div></div>';
     function clampSet(id, key, min, max, def) {
       $('#' + id).onchange = function () { var v = Math.max(min, Math.min(max, parseInt(this.value, 10) || def)); this.value = v; S.settings[key] = v; save(); };
     }
@@ -2344,7 +2361,7 @@
     $('#sVol').onchange = function () { S.settings.vol = +this.value; save(); sfx('ok'); };
     $('#sBgmVol').oninput = function () { S.settings.bgmVol = +this.value; bgmSetVol(); };
     $('#sBgmVol').onchange = function () { S.settings.bgmVol = +this.value; save(); };
-    bindAccount();
+    bindAccount(); bindInstall();
     var ai = $('#aiAuto'); if (ai) ai.onchange = function () { S.settings.ai = this.checked; save(); };
   }
 
