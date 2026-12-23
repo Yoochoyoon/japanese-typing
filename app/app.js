@@ -1425,8 +1425,44 @@
     return h + '</div>';
   }
 
+  /* ---------- 연결 표시: 인터넷이 없거나 기록을 못 올린 동안 늘 보인다 ---------- */
+  function offline() { return navigator.onLine === false; }
+  function netShow() {
+    var el = $('#net'); if (!el) return;
+    var off = offline(), stuck = !off && !GUEST && gateNeeded() && Cloud.stuck(), k = off ? 'off' : stuck ? 'stuck' : '';
+    document.documentElement.classList.toggle('net', !!k);
+    el.hidden = !k; if (el.dataset.k === k) return; el.dataset.k = k;
+    el.innerHTML = off ? '<i></i>인터넷 연결 없음' : stuck ? '<i></i>기록을 아직 못 올렸어요 <button type="button" id="netTry">다시 시도</button>' : '';
+    var b = $('#netTry'); if (b) b.onclick = function () {
+      b.disabled = true; b.textContent = '올리는 중…';
+      Cloud.retry().then(function (ok) { if (ok) { if (Cloud.signedIn() && !Cloud.stuck()) toast('기록을 계정에 올렸어요.'); } else { b.disabled = false; b.textContent = '다시 시도'; } });
+    };
+  }
+  window.addEventListener('online', netShow); window.addEventListener('offline', netShow);
+  /* ---------- 다른 앱 안에서 열었을 때(카카오톡, 인스타그램 등): 구글이 로그인을 막는 경우가 많다 ---------- */
+  function inApp() {
+    var ua = navigator.userAgent;
+    if (asApp()) return false;
+    return /KAKAOTALK|NAVER\(inapp|DaumApps|Instagram|FBAN|FBAV|FB_IAB|everytimeApp|\bLine\/|; wv\)/i.test(ua) || /iPhone|iPad|iPod/.test(ua) && !/Safari\//.test(ua);
+  }
+  function inAppHtml() {
+    return inApp() ? '<div class="inapp"><p>지금 다른 앱 안에서 열려 있어서 구글 로그인이 막힐 수 있어요. 앱 메뉴에서 <b>다른 브라우저로 열기</b>를 누르거나, 주소를 복사해 평소 쓰는 인터넷 브라우저에서 여세요.</p>' +
+      '<button class="btn sm" type="button" id="copyUrl">주소 복사</button></div>' : '';
+  }
+  function bindInApp() {
+    var b = $('#copyUrl'); if (!b) return;
+    b.onclick = function () {
+      var u = location.origin + location.pathname, fail = function () { window.prompt('아래 주소를 길게 눌러 복사하세요.', u); };
+      try { navigator.clipboard.writeText(u).then(function () { b.textContent = '복사했어요'; }, fail); } catch (e) { fail(); }
+    };
+  }
+
   function savedWhere() {
     if (GUEST) return '체험 중이라 기록이 저장되지 않아요.';
+    if (gateNeeded() && (Cloud.signedIn() || Cloud.linked())) {
+      if (offline()) return '지금은 기록을 이 기기에 저장해요. 인터넷이 연결되면 계정에 올라가요.';
+      if (Cloud.stuck()) return '기록을 아직 계정에 올리지 못했어요. 이 기기에는 저장돼 있어요.';
+    }
     return gateNeeded() && Cloud.signedIn() ? '기록은 로그인한 계정에 저장돼요.' : '기록은 이 브라우저에 저장돼요.';
   }
   function gateNeeded() { return !!(window.Cloud && Cloud.configured() && !hasSample()); }
@@ -1435,7 +1471,7 @@
     return '<div class="card"><h2>계정</h2>' +
       (Cloud.signedIn()
         ? '<p>로그인됨: <b>' + esc(Cloud.email()) + '</b></p><p class="hint">학습 기록과 단어장이 로그인한 기기끼리 자동으로 맞춰져요. 로그아웃하면 이 기기의 사본은 지워지고, 계정에는 그대로 남아요.</p><div class="row"><button class="btn sm" id="acOut">로그아웃</button></div>'
-        : '<p class="hint">' + (GUEST ? '지금은 체험 중이라 기록이 저장되지 않아요. 로그인하면 지금까지 연습한 기록도 계정에 더해져요.' : '구글 계정으로 로그인하면 여러 기기에서 같은 기록을 보고, AI를 쓸 수 있어요.') + '</p><div class="row"><button class="btn sm primary" id="acIn">구글로 로그인</button></div>') +
+        : '<p class="hint">' + (GUEST ? '지금은 체험 중이라 기록이 저장되지 않아요. 로그인하면 지금까지 연습한 기록도 계정에 더해져요.' : '구글 계정으로 로그인하면 여러 기기에서 같은 기록을 보고, AI를 쓸 수 있어요.') + '</p>' + inAppHtml() + '<div class="row"><button class="btn sm primary" id="acIn">구글로 로그인</button></div>') +
       '<p class="hint" id="acMsg" role="status"></p></div>';
   }
   // 다른 기록으로 바꾼다(다른 기기와 맞춘 뒤, 게스트 시작, 로그아웃). 연습 중이면 화면은 그대로 두고 이어서 친다.
@@ -1459,8 +1495,8 @@
     g.innerHTML = '<div class="menu-head"><div class="mh-sub">日本語 학습용</div><div class="mh-title">일본어 타자 연습</div></div>' +
       '<p class="hint">구글 계정으로 로그인하면 여러 기기에서 같은 기록을 보고, AI를 쓸 수 있어요.' + (old ? '<br>이 기기에 있던 기록은 로그인하면 계정에 합쳐져요.' : '') + '</p>' +
       '<div class="gate-btns"><button class="btn primary" id="gateIn">구글로 로그인</button><button class="btn" id="gateGuest">게스트로 시작</button></div>' +
-      '<p class="hint" id="gateMsg" role="status">게스트는 체험용이라 기록이 저장되지 않아요.</p>';
-    $('#tt').appendChild(g);
+      '<p class="hint" id="gateMsg" role="status">게스트는 체험용이라 기록이 저장되지 않아요.</p>' + inAppHtml();
+    $('#tt').appendChild(g); bindInApp();
     // 연결이 느리거나 막힌 기기(인앱 브라우저 등)에서도 버튼은 바로 보이고, 게스트는 항상 쓸 수 있다
     $('#gateIn').onclick = function () {
       $('#gateMsg').textContent = '로그인 창을 열었어요…';
@@ -1475,6 +1511,7 @@
     if (!gateNeeded()) return;
     Cloud.bind({
       apply: useState,
+      status: function () { netShow(); if (current === 'stats' || current === 'end') { var w = $('#where'); if (w) w.textContent = savedWhere(); } },
       signedIn: function () {
         var gated = !!document.getElementById('gate');
         hideGate();
@@ -1501,6 +1538,7 @@
     try { var d = JSON.parse(e.newValue); if (d && d.sentences) useState(d); } catch (x) { }
   });
   function bindAccount() {
+    bindInApp();
     var i = $('#acIn'), o = $('#acOut');
     function say(t) { var m = $('#acMsg'); if (m) m.textContent = t; }
     if (i) i.onclick = function () {
@@ -1558,7 +1596,7 @@
       '<div class="grid"><div class="card"><h2>일별 타수</h2>' + chart(cs, Math.max.apply(null, cs), 0, '') + '</div>' +
       '<div class="card"><h2>일별 정확도 (%)</h2>' + chart(as, 100, 0, '') + '</div></div>' +
       kanaRecordHtml() +
-      '<p class="hint" style="margin-top:16px">' + savedWhere() + ' 기록이 없는 날은 막대가 0으로 보여요.</p>';
+      '<p class="hint" style="margin-top:16px"><span id="where">' + savedWhere() + '</span> 기록이 없는 날은 막대가 0으로 보여요.</p>';
     var wr = $('#weakRead'), ww = $('#weakWrite');
     if (wr) wr.onclick = function () { startWeak('practice'); };
     if (ww) ww.onclick = function () { startWeak('write'); };
@@ -2323,8 +2361,8 @@
     if (!NARROW || asApp() || !document.querySelector('link[rel=manifest]')) return '';
     var ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
     return '<div class="card" style="margin-top:16px"><h2>홈 화면에 추가</h2>' +
-      '<p>' + (ios ? 'Safari에서 이 페이지를 열고 <b>공유 버튼</b> → <b>홈 화면에 추가</b>를 누르세요.' : 'Chrome에서 이 페이지를 열고 <b>⋮ 메뉴</b> → <b>홈 화면에 추가</b>를 누르세요.') + '</p>' +
-      '<p class="hint">아이콘으로 바로 열리고 주소창이 없어져 화면이 넓어져요. 카카오톡 같은 앱 안에서 열었다면 먼저 ' + (ios ? 'Safari' : 'Chrome') + '로 여세요. 추가한 뒤 처음 열 때는 로그인이 한 번 더 필요할 수 있어요.</p>' +
+      '<p>' + (ios ? '브라우저의 <b>공유 버튼</b> → <b>홈 화면에 추가</b>를 누르세요.' : '브라우저 <b>메뉴</b>(⋮ 또는 ≡) → <b>홈 화면에 추가</b>를 누르세요.') + '</p>' +
+      '<p class="hint">아이콘으로 바로 열리고 주소창이 없어져 화면이 넓어져요. 한 번 열어 두면 인터넷이 없어도 연습할 수 있어요. 카카오톡 같은 앱 안에서 열었다면 먼저 평소 쓰는 인터넷 브라우저로 여세요. 추가한 뒤 처음 열 때는 로그인이 한 번 더 필요할 수 있어요.</p>' +
       '<button class="btn primary" id="insBtn"' + (INSTALL ? '' : ' hidden') + '>홈 화면에 추가</button></div>';
   }
   function bindInstall() {
@@ -2373,6 +2411,9 @@
   fit();
   try { if (inSub()) history.replaceState(null, ''); } catch (e) { }
   go('menu');
-  if (window.Cloud) { Cloud.onChange(function () { if (current === 'settings') renderSettings(); }); startGate(); }
+  if (window.Cloud) { Cloud.onChange(function () { netShow(); if (current === 'settings') renderSettings(); }); startGate(); }
+  netShow();
+  // 인터넷 없이도 열리게 한다. 아티팩트나 파일로 연 화면에는 manifest가 없어서 켜지 않는다
+  if ('serviceWorker' in navigator && document.querySelector('link[rel=manifest]') && /^http/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(function () { });
   window.__app = { state: function () { return S; }, go: go };
 })();

@@ -22,7 +22,7 @@
   var FORMAT = 2;                      // 합치기를 하는 버전이 올린 문서 표시. 없으면 예전 버전이 통째로 덮어쓴 것이다
   var ready = null, auth = null, db = null, me = null, timer = null, listeners = [], failed = false;
   var hooks = { apply: function () { }, signedIn: function () { }, signedOut: function () { } };
-  var running = null, again = false;
+  var running = null, again = false, stuck = false;   // stuck: 마지막으로 맞추기에 실패했다
   var readyP, readyResolve;
   readyP = new Promise(function (r) { readyResolve = r; });
   function markReady() { if (readyResolve) { readyResolve(!!me); readyResolve = null; } }
@@ -47,6 +47,7 @@
     failed = false;
     ready = SDK.reduce(function (p, s) { return p.then(function () { return loadScript(s); }); }, Promise.resolve()).then(function () {
       if (!firebase.apps.length) firebase.initializeApp(CFG);
+      if (hooks.status) hooks.status();
       auth = firebase.auth(); db = firebase.firestore();
       auth.onAuthStateChanged(function (u) {
         var was = me; me = u;
@@ -55,7 +56,7 @@
         markReady(); notify();
       });
       return true;
-    }).catch(function () { failed = true; ready = null; markReady(); return false; });   // 인터넷이 돌아오면 다시 시도한다
+    }).catch(function () { failed = true; ready = null; markReady(); if (hooks.status) hooks.status(); return false; });   // 인터넷이 돌아오면 다시 시도한다
     return ready;
   }
   function docRef() { return db.collection('users').doc(me.uid).collection('state').doc('main'); }
@@ -79,6 +80,7 @@
   function sync() {
     if (!me) return Promise.resolve(false);
     if (running) { again = true; return running; }
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return Promise.resolve(false);   // 연결되면 online에서 맞춘다
     clearTimeout(timer);
     var uid = me.uid, ref = docRef(), startRaw = get(DATA_KEY), local = parse(startRaw), b = baseInfo();
     var base = b && b.uid === uid ? parse(b.json) : null;
@@ -104,7 +106,9 @@
       return true;
     }).catch(function () { return false; }).then(function (ok) {
       running = null;
+      if (stuck === ok) { stuck = !ok; if (hooks.status) hooks.status(); }
       if (again) { again = false; saved(); }
+      else if (!ok && me) { clearTimeout(timer); timer = setTimeout(sync, 30000); }   // 잠시 뒤 스스로 다시 해 본다
       return ok;
     });
     return running;
@@ -162,6 +166,8 @@
     linked: function () { return !!baseInfo(); },   // 이 기기에 계정 기록의 사본이 있는가
     failed: function () { return failed; },
     sync: sync,
+    stuck: function () { return me ? stuck : failed && !!baseInfo(); },   // 계정에 못 올린 기록이 있을 수 있다
+    retry: function () { return failed ? init() : sync(); },
     onChange: function (f) { listeners.push(f); },
     // 첫 로그인 상태 확인이 끝나면 풀린다. 설정이 없으면 바로 풀린다(값은 로그인 여부).
     whenReady: function () { init(); return readyP; },

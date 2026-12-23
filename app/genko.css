@@ -375,7 +375,7 @@ html.m body { background: #fbf9f1; }
 .tt.narrow .pop-back, .tt.narrow #gate { position: fixed; }
 
 /* 위쪽 줄: 뒤로 · 제목. 소리 버튼은 처음 화면에만 */
-.tt.narrow .tt-top { position: sticky; top: 0; z-index: 25; height: 56px; padding: 0 8px 0 16px; background: #fbf9f1; }
+.tt.narrow .tt-top { position: sticky; top: var(--net, 0px); z-index: 25; height: 56px; padding: 0 8px 0 16px; background: #fbf9f1; }
 .tt.narrow .tt-logo { min-height: 44px; }
 .tt.narrow .plaque { top: 11px; padding: 5px 14px; letter-spacing: .12em; font-size: 16px; }
 .tt.narrow .hb, .tt.narrow .tt-home[data-go] { display: none; }
@@ -502,8 +502,8 @@ html.m .toast { top: 12px; bottom: auto; width: max-content; }
 .tt.narrow .g-opt input[type=checkbox] { width: 20px; height: 20px; }
 .tt.narrow .hint.phone, .tt.narrow .card.phone { display: block; }
 /* 놀이 화면: 보이는 높이에 딱 맞춰, 자판 바로 위까지 쓴다 */
-.tt.narrow .prac.game { gap: 6px; height: calc(var(--vvh, 100dvh) - 94px); min-height: 230px; }
-.tt.narrow.kbd .prac.game { height: calc(var(--vvh, 100dvh) - 16px); }
+.tt.narrow .prac.game { gap: 6px; height: calc(var(--vvh, 100dvh) - 94px - var(--net, 0px)); min-height: 230px; }
+.tt.narrow.kbd .prac.game { height: calc(var(--vvh, 100dvh) - 16px - var(--net, 0px)); }
 .tt.narrow .prac.game .g-hud { order: 0; flex: none; justify-content: space-between; gap: 8px; margin: 0; padding: 4px 10px; font-size: 14px; white-space: nowrap; }
 .tt.narrow .prac.game .g-field { flex: 1; height: auto; min-height: 0; margin: 0; }
 .tt.narrow .prac.game .band { flex: none; margin: 0; }
@@ -549,3 +549,15 @@ html.m .toast { top: 12px; bottom: auto; width: max-content; }
 .kana-row .kc.now.two { font-size: 35px; }
 .tt.narrow .kana-row .kc.two { font-size: 18px; }
 .tt.narrow .kana-row .kc.now.two { font-size: 52px; }
+
+/* 연결 표시: PC는 위쪽 줄 왼쪽의 작은 딱지, 폰은 맨 위의 얇은 띠 */
+#net { position: absolute; top: 11px; left: 100px; z-index: 60; display: flex; align-items: center; gap: 6px; height: 24px; box-sizing: border-box; padding: 0 9px; border: 1px solid #c0392b; border-radius: 3px; background: #fdeeea; color: #8f2a1e; font: 700 12px/1 "Malgun Gothic", sans-serif; white-space: nowrap; }
+#net[hidden] { display: none; }
+#net i { width: 7px; height: 7px; border-radius: 50%; background: #c0392b; flex: none; }
+#net button { border: 0; background: none; padding: 4px 0; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
+html.net .tt.narrow { --net: 28px; }
+.tt.narrow #net { position: sticky; top: 0; left: 0; height: 28px; justify-content: center; border-width: 0 0 1px; border-radius: 0; font-size: 13px; }
+.tt.narrow #net button { padding: 7px 6px; }
+.inapp { max-width: 420px; padding: 12px 14px; border: 1px solid #c9a24a; border-radius: 3px; background: #fff8e2; text-align: center; font-size: 14px; word-break: keep-all; }
+.inapp p { margin: 0 0 10px; }
+.card .inapp { margin: 10px 0; }
