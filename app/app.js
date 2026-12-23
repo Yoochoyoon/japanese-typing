@@ -478,6 +478,7 @@
   var PAUSE = 0;
   function leaveText() {
     if (!NARROW) return '';
+    if ($('.crop')) return '사진 자르기';   // 뒤로 가면 자르기 창만 닫는다
     if (G && !G.stop) return '지금 나가면 이번 놀이 점수는 남지 않아요.';
     if (K && K.i < K.items.length && K.start) return '지금 나가면 이번 연습은 기록되지 않아요.';
     if (current === 'long' && L && $('#ltIn') && (L.i > 0 || L.raw)) return '지금 나가면 이 글은 첫 줄부터 다시 쳐야 해요.';
@@ -850,39 +851,87 @@
   /* 표정마다 내 사진: 설정에 작은 정사각형 JPEG(약 10KB)로 넣어 두므로 다른 기록처럼 계정에 맞춰진다 */
   var FACES = [['happy', '웃음', '잘 치고 있을 때'], ['ok', '보통', '시작 전, 조금 틀렸을 때'], ['sad', '울상', '정확도가 80%보다 낮을 때']];
   function facePhoto(m) { var p = S.settings['face_' + m]; return typeof p === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(p) ? p : ''; }
-  function shrinkPhoto(file) {
+  function openPhoto(file) {
     return new Promise(function (ok, bad) {
       var url = URL.createObjectURL(file), im = new Image();
       im.onerror = function () { URL.revokeObjectURL(url); bad(new Error('image')); };
-      im.onload = function () {
-        try {
-          var N = 192, w = im.naturalWidth, h = im.naturalHeight, k = Math.min(w, h), cv = document.createElement('canvas'), g = cv.getContext('2d');
-          if (!k) throw new Error('empty');
-          cv.width = cv.height = N; g.fillStyle = '#fffdf6'; g.fillRect(0, 0, N, N); g.imageSmoothingQuality = 'high';
-          g.drawImage(im, (w - k) / 2, (h - k) * .3, k, k, 0, 0, N, N);   // 세로 사진은 얼굴이 위쪽에 있는 때가 많다
-          var out = '', q = .85;
-          do { out = cv.toDataURL('image/jpeg', q); q -= .15; } while (out.length > 20000 && q > .3);
-          ok(out);
-        } catch (e) { bad(e); }
-        URL.revokeObjectURL(url);
-      };
+      im.onload = function () { if (im.naturalWidth && im.naturalHeight) ok({ im: im, url: url }); else im.onerror(); };
       im.src = url;
     });
+  }
+  // 자를 정사각형(사진 좌표: 왼쪽 위 x, y와 한 변 k)을 작은 JPEG로
+  function cutPhoto(im, x, y, k) {
+    var N = 192, cv = document.createElement('canvas'), g = cv.getContext('2d'), out = '', q = .85;
+    cv.width = cv.height = N; g.fillStyle = '#fffdf6'; g.fillRect(0, 0, N, N); g.imageSmoothingQuality = 'high';
+    g.drawImage(im, x, y, k, k, 0, 0, N, N);
+    do { out = cv.toDataURL('image/jpeg', q); q -= .15; } while (out.length > 20000 && q > .3);
+    return out;
+  }
+  // 사진 자르기: 끌어서 옮기고, 두 손가락·휠·막대로 키운다
+  function cropPhoto(p, done) {
+    var im = p.im, W = im.naturalWidth, H = im.naturalHeight, base = Math.min(W, H), MAX = 5, z = 1, cx = W / 2, cy = base / 2 + (H - base) * .3, pts = {}, box, bar;
+    function side() { return base / z; }
+    function draw() {
+      var k = side(); cx = Math.max(k / 2, Math.min(W - k / 2, cx)); cy = Math.max(k / 2, Math.min(H - k / 2, cy));
+      im.style.width = W / k * 100 + '%'; im.style.height = H / k * 100 + '%';
+      im.style.left = -(cx - k / 2) / k * 100 + '%'; im.style.top = -(cy - k / 2) / k * 100 + '%';
+      bar.value = Math.round(z * 100);
+    }
+    // 화면의 한 점(px, py: 0~1)이 가리키는 곳을 그대로 두고 크기를 바꾼다
+    function zoom(nz, px, py) {
+      var a = side(); z = Math.max(1, Math.min(MAX, nz)); var b = side();
+      cx += (px - .5) * (a - b); cy += (py - .5) * (a - b); draw();
+    }
+    function mid() {
+      var l = Object.keys(pts).map(function (i) { return pts[i]; }), a = l[0], b = l[1] || a;
+      return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: l[1] ? Math.hypot(a.x - b.x, a.y - b.y) : 0 };
+    }
+    function free() { URL.revokeObjectURL(p.url); }
+    showPop('사진 자르기', '<div class="crop" tabindex="0" role="group" aria-label="자를 곳. 화살표로 옮기고 +, -로 크기를 바꿔요"></div>' +
+      '<label class="cropz"><span aria-hidden="true">－</span><input type="range" min="100" max="' + MAX * 100 + '" value="100" aria-label="사진 크기"><span aria-hidden="true">＋</span></label>' +
+      '<p class="hint" style="text-align:center;margin:0">' + (NARROW ? '끌어서 옮기고 두 손가락으로 키우세요.' : '끌어서 옮기고 휠이나 막대로 키우세요.') + ' 네모 안이 그대로 나와요.</p>',
+      [{ t: '이대로 쓰기', f: function () { var k = side(), d = cutPhoto(im, cx - k / 2, cy - k / 2, k); free(); done(d); } }, { t: '취소', f: free }]);
+    box = $('.crop'); bar = $('.cropz input'); im.alt = ''; im.draggable = false; box.appendChild(im); draw();
+    box.addEventListener('pointerdown', function (e) {
+      if (Object.keys(pts).length > 1) return;
+      e.preventDefault(); box.focus({ preventScroll: true }); pts[e.pointerId] = { x: e.clientX, y: e.clientY };
+      try { box.setPointerCapture(e.pointerId); } catch (x) { }
+    });
+    box.addEventListener('pointermove', function (e) {
+      if (!pts[e.pointerId]) return;
+      var r = box.getBoundingClientRect(), a = mid(); pts[e.pointerId] = { x: e.clientX, y: e.clientY };
+      var b = mid(); cx -= (b.x - a.x) / r.width * side(); cy -= (b.y - a.y) / r.height * side();
+      if (a.d && b.d) zoom(z * b.d / a.d, (b.x - r.left) / r.width, (b.y - r.top) / r.height); else draw();
+    });
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (n) { box.addEventListener(n, function (e) { delete pts[e.pointerId]; }); });
+    box.addEventListener('wheel', function (e) {
+      e.preventDefault(); var r = box.getBoundingClientRect();
+      zoom(z * Math.exp(-Math.max(-60, Math.min(60, e.deltaY)) / 300), (e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
+    }, { passive: false });
+    box.addEventListener('keydown', function (e) {
+      var s = side() * .05, k = e.key;
+      if (k === 'ArrowLeft') cx -= s; else if (k === 'ArrowRight') cx += s; else if (k === 'ArrowUp') cy -= s; else if (k === 'ArrowDown') cy += s;
+      else if (k === '+' || k === '=') z = Math.min(MAX, z * 1.1); else if (k === '-') z = Math.max(1, z / 1.1); else return;
+      e.preventDefault(); draw();
+    });
+    bar.addEventListener('input', function () { zoom(bar.value / 100, .5, .5); });
   }
   function faceCardHtml() {
     return '<div class="card" style="margin-top:16px"><h2>캐릭터</h2><div class="faces">' + FACES.map(function (f) {
       return '<div class="fslot"><div class="face">' + faceSvg(f[0]) + '</div><b>' + f[1] + '</b><span class="hint">' + f[2] + '</span>' +
         '<label class="btn sm">바꾸기<input type="file" accept="image/*" data-face="' + f[0] + '" aria-label="' + f[1] + ' 표정 사진 고르기"></label>' +
         (facePhoto(f[0]) ? '<button class="btn sm" type="button" data-unface="' + f[0] + '">기본으로</button>' : '') + '</div>';
-    }).join('') + '</div><p class="hint">사진은 가운데를 정사각형으로 잘라 작게 저장해요. 고르지 않은 표정은 기본 캐릭터가 나와요. 로그인했다면 내 계정에만 저장되고 다른 기기에도 똑같이 나와요.</p></div>';
+    }).join('') + '</div><p class="hint">사진을 고르면 쓸 부분을 정사각형으로 자를 수 있어요. 고르지 않은 표정은 기본 캐릭터가 나와요. 로그인했다면 내 계정에만 저장되고 다른 기기에도 똑같이 나와요.</p></div>';
   }
   function bindFaces() {
     view.querySelectorAll('[data-face]').forEach(function (i) {
       i.onchange = function () {
         var f = i.files && i.files[0]; if (!f) return;
-        shrinkPhoto(f).then(function (d) {
-          S.settings['face_' + i.dataset.face] = d; save(); toast('캐릭터 사진을 바꿨어요.'); redrawFaces();
-        }, function () { i.value = ''; toast('이 사진은 열 수 없어요. 다른 사진(JPG, PNG)을 골라 주세요.'); });
+        i.value = '';   // 같은 사진을 다시 골라도 열리게
+        openPhoto(f).then(function (p) {
+          if (current !== 'settings') { URL.revokeObjectURL(p.url); return; }
+          cropPhoto(p, function (d) { S.settings['face_' + i.dataset.face] = d; save(); toast('캐릭터 사진을 바꿨어요.'); redrawFaces(); });
+        }, function () { toast('이 사진은 열 수 없어요. 다른 사진(JPG, PNG)을 골라 주세요.'); });
       };
     });
     view.querySelectorAll('[data-unface]').forEach(function (b) { b.onclick = function () { delete S.settings['face_' + b.dataset.unface]; save(); redrawFaces(); }; });
