@@ -127,6 +127,16 @@
     if (local.games || remote.games) out.games = map(local.games, remote.games, base.games, function (l, r, b) {
       var v = map(l, r, b, newer); v.best = Math.max(l.best || 0, r.best || 0); return v;
     });
+    // 채팅 게임: 어느 기기에서든 넘은 단계와 가장 좋은 기록을 남긴다
+    if (local.chat || remote.chat) {
+      var lc = local.chat || {}, rc = remote.chat || {}, bc = base.chat || {};
+      var more = function (k) { return function (l, r) { return !!l.good !== !!r.good ? (l.good ? l : r) : (l[k] || 0) >= (r[k] || 0) ? l : r; }; };
+      out.chat = map(lc, rc, bc, newer);
+      out.chat.done = map(lc.done, rc.done, {}, more('best'));
+      out.chat.grill = map(lc.grill, rc.grill, bc.grill, function (l, r, b) { var v = map(l, r, b, newer); v.best = map(l.best, r.best, {}, more('mental')); return v; });
+      var lf = lc.free || {}, rf = rc.free || {};
+      out.chat.free = (lf.day || '') === (rf.day || '') ? ((lf.n || 0) >= (rf.n || 0) ? lf : rf) : (lf.day || '') > (rf.day || '') ? lf : rf;
+    }
     // 첫 로그인에서는 계정의 설정을 따른다
     out.settings = map(local.settings, remote.settings, base.settings, has ? newer : function (l, r) { return r; });
     out.updatedAt = Math.max(local.updatedAt || 0, remote.updatedAt || 0);

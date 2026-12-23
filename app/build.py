@@ -1,4 +1,4 @@
-"""index.html + style.css + genko.css + kana.js + data.js + levels.js + merge.js + cloud.js + app.js 를 한 파일(dist/typing.html)로 묶는다.
+"""index.html + css 3개 + js 전부(JS 목록 순서대로)를 한 파일(dist/typing.html)로 묶는다.
 
 사용: python build.py   (app 폴더에서)
 """
@@ -7,6 +7,7 @@ import re
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+JS = ('kana.js', 'data.js', 'levels.js', 'merge.js', 'cloud.js', 'chatstory.js', 'chatrules.js', 'chatyua.js', 'chatgrill.js', 'chatgame.js', 'app.js')
 
 
 def read(name):
@@ -26,12 +27,12 @@ def bump_versions():
 
 def main():
     bump_versions()
-    css = read('style.css') + '\n' + read('genko.css')
+    css = read('style.css') + '\n' + read('genko.css') + '\n' + read('chat.css')
     body = re.search(r'<body>(.*)</body>', read('index.html'), re.S).group(1)
     body = re.sub(r'<script src="[^"]+"></script>\s*', '', body).strip()
-    for name in ('app.js', 'data.js', 'kana.js', 'levels.js', 'merge.js', 'cloud.js'):
+    for name in JS:
         assert '</script>' not in read(name), name + ' 안에 </script> 가 있으면 묶을 수 없어요'
-    scripts = ''.join('<script>\n%s\n</script>\n' % read(n) for n in ('kana.js', 'data.js', 'levels.js', 'merge.js', 'cloud.js', 'app.js'))
+    scripts = ''.join('<script>\n%s\n</script>\n' % read(n) for n in JS)
     meta = ('<meta name="claude:search" content="일본어 타자연습: 한컴타자연습 2007 스타일의 일본어 학습용 타자 연습. '
             '자리·낱말·짧은 글·긴 글 연습, 한자 채점, 뜻 입력, 오답 복습, 간격 반복, 단어장, 놀이.">')
     old = os.path.join(HERE, 'dist', 'typing.html')

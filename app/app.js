@@ -217,16 +217,17 @@
     }
   }
   // 연습 입력칸에서 칠 때 키보드 소리(누를 때 + 뗄 때). 꾹 눌러 반복되는 건 소리 내지 않는다
+  function soundField(t) { return typingField(t) || !!t && t.id === 'cgText'; }   // cgText: 채팅 게임의 답장 칸
   function typingField(t) { return t && t.tagName === 'INPUT' && t.type === 'text' && /^(typeIn|kIn|ltIn|gIn|mIn|qIn)$/.test(t.id); }
   function keyKind(e) { return e.key === ' ' || e.code === 'Space' ? 'key-space' : e.key === 'Enter' ? 'key-enter' : e.key === 'Backspace' ? 'key-back' : 'key'; }
   // 폰 자판은 글자 키를 'Unidentified'로만 알려 주거나 아예 알리지 않는다. 그때는 글자가 들어온 순간(input)에 소리를 낸다.
   var KNOWN_AT = -1e9, TAP_AT = -1e9;
   document.addEventListener('keydown', function (e) {
-    if (typingField(e.target)) KNOWN_AT = !e.key || e.key === 'Unidentified' ? -1e9 : performance.now();
+    if (soundField(e.target)) KNOWN_AT = !e.key || e.key === 'Unidentified' ? -1e9 : performance.now();
   }, true);
   document.addEventListener('input', function (e) {
     var now = performance.now(), t = e.inputType || '';
-    if (!typingField(e.target) || now - KNOWN_AT < 300 || now - TAP_AT < 40) return;   // 이미 소리를 낸 키, 한 번 눌러 두 번 오는 신호
+    if (!soundField(e.target) || now - KNOWN_AT < 300 || now - TAP_AT < 40) return;   // 이미 소리를 낸 키, 한 번 눌러 두 번 오는 신호
     TAP_AT = now;
     sfx(/^delete/.test(t) ? 'key-back' : e.data === ' ' || e.data === '\u3000' ? 'key-space' : 'key');
   }, true);
@@ -245,11 +246,11 @@
   }
   ['touchend', 'click'].forEach(function (n) { document.addEventListener(n, reviveAudio, true); });
   document.addEventListener('keydown', function (e) {
-    if (!typingField(e.target) || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!soundField(e.target) || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key.length === 1 || e.key === 'Process' || e.key === 'Backspace' || e.key === 'Enter') sfx(keyKind(e));
   }, true);
   document.addEventListener('keyup', function (e) {
-    if (!typingField(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!soundField(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key.length === 1 || e.key === 'Process' || e.key === 'Backspace' || e.key === 'Enter') sfx('key-up');
   }, true);
   // 마우스를 올리면(키보드로 메뉴를 옮겨도) 작은 효과음. 같은 단추 안에서 움직일 때는 다시 내지 않는다
@@ -263,7 +264,7 @@
     if (e.pointerType && e.pointerType !== 'mouse') return;      // 터치에는 내지 않는다
     var el = e.target.closest && e.target.closest(HOVER_SEL);
     if (!el) { hoverEl = null; return; }
-    if (!el.closest('#tt')) return;
+    if (!el.closest('#tt, #chat')) return;
     hoverSnd(el);
   });
   document.addEventListener('focusin', function (e) { if (e.target.classList && e.target.classList.contains('mitem')) hoverSnd(e.target); });
@@ -453,7 +454,7 @@
 
   /* ---------- 화면 전환 ---------- */
   var TITLES = {
-    kana: '자 리 연 습', word: '낱 말 연 습', practice: '짧 은 글 연 습', long: '긴 글 연 습', game: '놀 이',
+    kana: '자 리 연 습', word: '낱 말 연 습', practice: '짧 은 글 연 습', long: '긴 글 연 습', game: '놀 이', chat: '채 팅 게 임',
     write: '쓰 기', due: '오 늘 복 습', review: '오 답 복 습', stats: '기 록', sentences: '내 문 장', vocab: '단 어 장',
     settings: '환 경 설 정', help: '입 력 방 법', end: '끝'
   };
@@ -515,6 +516,7 @@
   }
   window.addEventListener('popstate', function () {
     backing = false; if (inSub() || current === 'menu') return;
+    if (CHAT) { trackBack(current); if (!CHAT.back()) go('game'); return; }   // 채팅 게임은 한 화면씩 돌아간다
     var open = !!$('#tt .pop-back'), text = leaveText();
     if (!text) { go('menu'); return; }
     trackBack(current);                                      // 이미 한 칸 돌아갔으므로 다시 채워 둔다
@@ -527,7 +529,7 @@
     if (!TITLES[v]) v = 'menu';
     PAUSE = 0; current = v; setTitle(v); trackBack(v);
     if (/^(kana|word|practice|long)$/.test(v)) try { localStorage.setItem(LAST_LS, v); } catch (e) { }
-    updateBadges(); stopKana(); stopGame(); closePop();
+    updateBadges(); stopKana(); stopGame(); stopChat(); closePop();
     view.scrollTop = 0; if (NARROW) window.scrollTo(0, 0);
     if (v === 'practice' || v === 'review' || v === 'write' || v === 'word') startPractice(v);
     else if (v === 'kana') renderKanaSelect();
@@ -539,6 +541,7 @@
     else if (v === 'stats') renderStats();
     else if (v === 'settings') renderSettings();
     else if (v === 'game') renderGame();
+    else if (v === 'chat') startChat();
     else if (v === 'end') renderEnd();
     else { current = 'menu'; renderMenu(); }
   }
@@ -556,7 +559,7 @@
     { v: 'word', ico: '語', t: '낱말 연습', s: 'JLPT 낱말과 뜻', d: 'JLPT N3·N2·N1 낱말(급마다 500개), 기초 낱말 100개, 내 단어장 낱말을 하나씩 한자까지 변환해서 쳐요. 다 치면 뜻을 한국어로 입력해요. 틀린 낱말은 단어장에 들어가 복습 일정이 잡혀요.' },
     { v: 'practice', ico: '文', t: '짧은 글 연습', s: '문장 치고 뜻 쓰기', d: '짧은 문장을 한자 포함 원문 기준으로 쳐요. 틀린 글자만 짚어 주고, 다 치면 뜻을 입력해요. 모르는 단어는 마우스를 올려 단어장에 저장해요. 틀리면 오답DB에 쌓여요.' },
     { v: 'long', ico: '書', t: '긴 글 연습', s: '문학 작품, 내 글', d: '일본 문학 작품(저작권 만료)이나 직접 붙여 넣은 글을 문단별로 쳐요. 실시간으로 타수와 정확도를 보여주고, 다 치면 번역을 적어 보거나 AI 번역·해설을 볼 수 있어요.' },
-    { v: 'game', ico: '遊', t: '놀이', s: '소나기, 보물 캐기', d: '단어 소나기(떨어지는 낱말 치기)와 보물 캐기(바위 낱말을 쳐서 보석 캐기). JLPT 급수 낱말(기본)이나 기초 낱말, 내 단어장 낱말로 놀아요. 놓친 낱말은 단어장에 넣을 수 있어요.' },
+    { v: 'game', ico: '遊', t: '놀이', s: '소나기, 보물, 채팅', d: '단어 소나기(떨어지는 낱말 치기), 보물 캐기(바위 낱말을 쳐서 보석 캐기), 채팅 게임(일본어로 답장하기). 앞의 둘은 JLPT 급수 낱말(기본)이나 기초 낱말, 내 단어장 낱말로 놀아요. 놓친 낱말은 단어장에 넣을 수 있어요.' },
     { v: 'settings', ico: '設', t: '환경 설정', s: '목표, 소리, 계정', d: '계정, 채점 기준, 목표 타수·정확도, 하루 목표, 1회 연습 개수, 소리, AI를 설정해요.' },
     { v: 'end', ico: '終', t: '끝', s: '', d: '오늘 연습을 마쳐요.' }
   ];
@@ -1668,6 +1671,7 @@
       var same = function (c) { return c && !c.isWord && byId(c.id) || c; };
       P.cur = same(P.cur); P.queue = P.queue.map(same);
     }
+    if (CHAT) CHAT.reload();
     updateBadges(); sfxToggle(); bgmToggleBtn(); if (!bgmOn()) bgmStop(); else bgmSetVol();
     var typing = view.contains(document.activeElement) && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
     if (/^(menu|stats|due|settings|vocab|sentences)$/.test(current) && !typing && !document.querySelector('.pop-back')) go(current);
@@ -2342,8 +2346,9 @@
     var gs = gameState(), o = gameOpt();
     view.innerHTML = '<div class="g-pick">' +
       '<button class="g-card" id="gRain"><span class="g-ico" aria-hidden="true">雨</span><b>단어 소나기</b><span>원고지에서 떨어지는 낱말 띠를 바닥 칸에 닿기 전에 쳐서 없애요. 놓치면 바닥 칸이 하나씩 빨간 펜으로 지워져요.</span><em>최고 ' + gs.rain.best + '점</em></button>' +
-      '<button class="g-card" id="gMine"><span class="g-ico" aria-hidden="true">宝</span><b>보물 캐기</b><span>연필로 칠한 칸에 적힌 낱말을 쳐서 지우고 보석을 찾아요. 시계는 시간을, 폭탄은 옆 칸까지 지워 줘요.</span><em>최고 ' + gs.mine.best + '점</em></button></div>' +
-      '<div class="card g-opt"><b>놀이 설정</b>' +
+      '<button class="g-card" id="gMine"><span class="g-ico" aria-hidden="true">宝</span><b>보물 캐기</b><span>연필로 칠한 칸에 적힌 낱말을 쳐서 지우고 보석을 찾아요. 시계는 시간을, 폭탄은 옆 칸까지 지워 줘요.</span><em>최고 ' + gs.mine.best + '점</em></button>' +
+      '<button class="g-card" id="gChat"><span class="g-ico" aria-hidden="true">話</span><b>채팅 게임</b><span>메시지에 일본어로 답장해요. 시오리와 천천히 가까워지거나, 유아의 끝없는 추궁을 빨리 받아쳐요.</span><em>' + chatDone() + '</em></button></div>' +
+      '<div class="card g-opt"><b>놀이 설정 <small>소나기, 보물 캐기</small></b>' +
       '<label>낱말 <select id="gSrc">' +
         LV.order.filter(lvHas).map(function (lv) { return '<option value="' + lv + '">JLPT ' + lv + ' (' + LV[lv].words.length + ')</option>'; }).join('') +
         (LV.order.some(lvHas) ? '<option value="jlpt">JLPT 전체</option>' : '') +
@@ -2359,6 +2364,36 @@
     $('#gMean').onchange = function () { S.settings.gMean = this.checked; save(); };
     $('#gRain').onclick = function () { startRain(); };
     $('#gMine').onclick = function () { startMine(); };
+    $('#gChat').onclick = function () { go('chat'); };
+  }
+  /* ---------- 놀이: 채팅 게임. 이야기와 화면은 chat*.js에 있고, 여기서는 AI·저장·소리만 이어 준다 ---------- */
+  var CHAT = null;
+  function chatDone() {
+    var c = S.chat || {}, y = c.grill && c.grill.yua || {};
+    return '시오리 ' + Object.keys(c.done || {}).length + '/' + ChatStory.who[0].stages.length + ' · 유아 ' + Object.keys(y.best || {}).length + '/' + ChatYua.stages.length;
+  }
+  // 답의 모양은 게임이 직접 검사하므로 글자 그대로 넘긴다
+  function chatAsk(prompt, signal) {
+    if (hasSample()) return aiGet().then(function (s) {
+      if (!s) throw { code: 'no_ai' };
+      return s(prompt, { model: 'claude-haiku-5-5', modelTier: 'quick', effort: 'low', cache: false, signal: signal }).then(function (r) { return r.text; });
+    });
+    if (window.Cloud && Cloud.signedIn()) return Cloud.ai(prompt, true);
+    return Promise.reject({ message: '구글로 로그인하면 AI를 쓸 수 있어요.' });
+  }
+  function startChat() {
+    var el = document.createElement('div'), copy = function (v) { return v ? JSON.parse(JSON.stringify(v)) : null; };
+    el.id = 'chat'; document.body.appendChild(el); document.documentElement.classList.add('chat');
+    CHAT = ChatGame.mount(el, {
+      ask: chatAsk, sfx: sfx, exit: function () { go('game'); },
+      load: function () { return copy(S.chat); }, save: function (v) { S.chat = copy(v); save(); },
+      aiOff: function () { return aiShown() ? '' : gateNeeded() ? '시오리의 답장은 AI가 읽어요. 구글로 로그인하면 할 수 있어요.' : '이 화면에서는 AI를 쓸 수 없어요.'; },
+      signIn: gateNeeded() ? function () { return Cloud.signIn(); } : null
+    });
+  }
+  function stopChat() {
+    if (!CHAT) return; CHAT.destroy(); CHAT = null;
+    var el = $('#chat'); if (el) el.remove(); document.documentElement.classList.remove('chat'); fit();
   }
   function gameShell(hud) {
     view.innerHTML = '<div class="prac game"><div class="board g-hud">' + hud + '</div><div class="g-field" id="gf"></div>' +
@@ -2615,7 +2650,7 @@
   fit();
   try { if (inSub()) history.replaceState(null, ''); } catch (e) { }
   go('menu');
-  if (window.Cloud) { Cloud.onChange(function () { netShow(); if (current === 'settings') renderSettings(); }); startGate(); }
+  if (window.Cloud) { Cloud.onChange(function () { netShow(); if (CHAT) CHAT.reload(); if (current === 'settings') renderSettings(); }); startGate(); }
   netShow();
   // 인터넷 없이도 열리게 한다. 아티팩트나 파일로 연 화면에는 manifest가 없어서 켜지 않는다
   if ('serviceWorker' in navigator && document.querySelector('link[rel=manifest]') && /^http/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(function () { });

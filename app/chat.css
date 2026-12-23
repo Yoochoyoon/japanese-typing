@@ -124,7 +124,7 @@
 .cg-cast { max-width: 1040px; margin: 0 auto; padding: 40px clamp(16px, 4vw, 40px); }
 .cg-cast ul { list-style: none; margin: 24px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 20px; }
 .cg-cast li { display: flex; }
-.cg .cg-cast button { width: 100%; display: flex; flex-direction: column; padding: 0; text-align: left; overflow: hidden; color: var(--fg); }
+.cg .cg-cast li button { width: 100%; display: flex; flex-direction: column; padding: 0; text-align: left; overflow: hidden; color: var(--fg); }
 .cg-cast .cg-hero { display: block; width: 100%; height: 240px; flex: none; }
 .cg-cast .cg-bust { height: 92%; }
 .cg-ct { display: flex; flex-direction: column; flex: 1; gap: 4px; width: 100%; padding: 14px 18px 16px; border-top: 2px solid var(--grid); }
@@ -164,3 +164,9 @@
   .cg-opts { gap: 4px; } .cg-opts li { font-size: 16px; line-height: 1.6; padding: 2px 10px; }
   .cg.kbd .cg-opts { margin-bottom: 5px; } .cg.kbd .cg-clock { margin-bottom: 5px; }
 }
+
+/* 앱에 합쳤을 때: 틀을 숨기고 화면 전체를 쓴다 */
+html.chat #ttWrap { display: none; }
+#chat { position: relative; }
+@media (min-width: 640px) { #chat { height: 100vh; height: 100dvh; overflow: auto; } }
+.cg-off { border: 1.5px solid #e0cd84; background: #fff6cf; padding: 12px 16px; margin: 0 0 12px; } .cg-off p { margin: 0 0 8px; }

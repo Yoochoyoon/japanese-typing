@@ -1,5 +1,5 @@
 /* 채팅 놀이: 추궁 버티기. 규칙(화면 없음)과 화면.
-   ChatGrill.open(el, who, { load, save, home, phone, freeLeft, freeTalk }) — 이야기는 chatyua.js 같은 데이터 파일에서 받는다.
+   ChatGrill.open(el, who, { load, save, home, phone, freeLeft, freeTalk, off, offHtml, offBind, sfx }) — 이야기는 chatyua.js 같은 데이터 파일에서 받는다.
    추궁에는 AI를 쓰지 않는다. 자유 대화는 chatgame.js의 화면을 빌린다(freeTalk). */
 (function (root) {
   'use strict';
@@ -97,15 +97,17 @@
 
   /* ---------- 화면 ---------- */
   function open(el, who, api) {
-    var S = api.load() || {}, G = null, clock = 0, phone = api.phone;
-    S.best = S.best || {}; S.pace = PACE[S.pace] ? S.pace : 'normal';
+    var S = null, G = null, clock = 0, phone = api.phone;
+    function read() { S = api.load() || {}; S.best = S.best || {}; S.pace = PACE[S.pace] ? S.pace : 'normal'; }
+    function top() { el.scrollTop = 0; window.scrollTo(0, 0); }
+    function sfx(n) { if (api.sfx) api.sfx(n); }
     var calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
     function $(s) { return el.querySelector(s); }
     function stop() { clearInterval(clock); if (G) G.dead = true; G = null; }
     function leave() { stop(); api.home(); }
 
     function list() {
-      stop(); el.dataset.view = 'home'; el.dataset.who = 'grill';
+      stop(); read(); el.dataset.view = 'home'; el.dataset.who = 'grill';
       el.innerHTML = '<div class="cg-home"><div class="cg-hero">' + room() + '<div class="cg-bust">' + bust('sweet') + '</div></div><div class="cg-side">' +
         '<button type="button" class="cg-back" id="cgBack">← 상대 고르기</button><h1>유아의 추궁 버티기</h1><p class="cg-lead"><b lang="ja">' + ruby(who.name) + '</b> ' + esc(who.ko) + '<br>' + esc(who.intro) + '</p>' +
         '<p>답장 셋 중 하나를 골라 일본어로 빨리 치세요. 늦거나 지뢰를 밟으면 멘탈이 깎이고, 0이 되면 끝나요. 앞에서 한 말을 다시 물어보니 말이 바뀌지 않게 기억해 두세요.</p>' +
@@ -114,11 +116,11 @@
           return '<li><button type="button" data-stage="' + n + '"><span class="cg-t"><small>' + esc(s.group) + '</small><b>' + esc(s.name) + '</b></span><span>' + (b ? (b.good ? '무사 귀환' : '겨우 버팀') + ' · 멘탈 ' + b.mental : '시작하기') + '</span></button></li>';
         }).join('') + (function () {
           var open = who.stages.some(function (s) { return S.best[s.id]; });   // 하나라도 버티면 열린다
-          return '<li><button type="button" id="cgFree"' + (open ? '' : ' disabled') + '><span class="cg-t"><small>AI 대화</small><b>자유 대화</b></span><span>' + (open ? '오늘 ' + api.freeLeft() + '번 남음' : '🔒 상황 하나를 버티면 열려요') + '</span></button></li>';
+          return '<li><button type="button" id="cgFree"' + (open && !api.off() ? '' : ' disabled') + '><span class="cg-t"><small>AI 대화</small><b>자유 대화</b></span><span>' + (open ? api.off() ? '🔒 로그인하면 열려요' : '오늘 ' + api.freeLeft() + '번 남음' : '🔒 상황 하나를 버티면 열려요') + '</span></button></li>';
         })() + '</ol>' +
         '<fieldset class="cg-pace"><legend>속도</legend>' + [['slow', '느긋하게'], ['normal', '보통'], ['hard', '빡세게']].map(function (p) { return '<label><input type="radio" name="cgPace" value="' + p[0] + '"' + (S.pace === p[0] ? ' checked' : '') + '><span>' + p[1] + '</span></label>'; }).join('') + '</fieldset>' +
         '<p class="cg-small">과장된 개그예요. 추궁에는 AI를 쓰지 않아요. 자유 대화는 답장을 AI에게 보내니 진짜 이름, 연락처, 주소는 쓰지 마세요.</p></div></div>';
-      window.scrollTo(0, 0);
+      top();
       $('#cgBack').onclick = leave; $('#cgFree').onclick = function () { stop(); api.freeTalk(list); };
       el.querySelectorAll('[name=cgPace]').forEach(function (r) { r.onchange = function () { S.pace = r.value; api.save(S); }; });
       el.querySelectorAll('[data-stage]').forEach(function (b) { b.onclick = function () { play(+b.dataset.stage); }; });
@@ -141,7 +143,13 @@
         g.hop = true; try { if (document.activeElement === inp) { hop.focus({ preventScroll: true }); inp.value = ''; inp.focus({ preventScroll: true }); } } finally { g.hop = false; }
         inp.value = ''; hop.value = '';
       };
-      $('#cgExit').onclick = list;
+      // 하던 중이면 시계를 멈추고 한 번 물어본다
+      $('#cgExit').onclick = function () {
+        if (!g.log.length || g.over) { list(); return; }
+        g.pause = true; var m = $('#cgMsg'); m.hidden = false;
+        m.innerHTML = '나가면 이 상황은 처음부터 다시 해요. <button type="button" id="cgOut">나가기</button> <button type="button" id="cgStay">계속하기</button>';
+        $('#cgOut').onclick = list; $('#cgStay').onclick = function () { stay(g); inp.focus(); };
+      };
       $('#cgForm').onsubmit = function (e) { e.preventDefault(); send(g); };
       $('#cgSend').onmousedown = function (e) { e.preventDefault(); };   // 자판이 내려가지 않게
       $('#cgHint').onmousedown = function (e) { e.preventDefault(); };
@@ -149,7 +157,7 @@
       $('#cgOpts').onclick = function () { inp.focus(); };
       inp.oninput = function () { if (!g.hop) mark(g); };
       inp.onkeydown = function (e) { if (e.key === 'Enter' && (e.isComposing || e.keyCode === 229)) return; if (e.key === 'Enter') { e.preventDefault(); send(g); } };
-      face('sweet'); meters(); add('cg-note cg-when', esc(st.when)); inp.focus({ preventScroll: true });
+      face('sweet'); meters(); add('cg-note', '유아의 말풍선을 누르면 뜻이 나와요. 시계는 멈추지 않아요.'); add('cg-note cg-when', esc(st.when)); inp.focus({ preventScroll: true });
       clock = setInterval(tick, 200);
       ask(g);
     }
@@ -187,11 +195,11 @@
         $('#cgOpts').innerHTML = g.order.map(function (i) { return '<li data-i="' + i + '"><span lang="ja">' + ruby(node.opts[i].t) + '</span><small hidden>' + esc(node.opts[i].ko) + '</small></li>'; }).join('');
         g.limit = limit(node, S.pace, phone, g.doubt); g.sec = 0; g.nag = 0; g.due = g.limit; g.hint = false; g.run = true; g.last = performance.now();
         $('#cgHint').disabled = false; mark(g); down();
-        if (!g.tip) { g.tip = 1; add('cg-note', '유아의 말풍선을 누르면 뜻이 나와요. 시계는 멈추지 않아요.'); }
       });
     }
+    function stay(g) { g.pause = false; msg(''); }
     function mark(g) {
-      if (!g.run) return; var v = $('#cgText').value, node = g.st.nodes[g.i];
+      if (!g.run || g.pause) return; var v = $('#cgText').value, node = g.st.nodes[g.i];
       msg(''); el.querySelectorAll('#cgOpts li').forEach(function (li) { li.className = v.trim() && match(node.opts[li.dataset.i].t, v) ? 'on' : ''; });
     }
     function hint(g) {
@@ -206,16 +214,17 @@
     function tick() {
       var g = G, now = performance.now(); if (!g) return; var dt = Math.min(1, (now - g.last) / 1000); g.last = now;
       var t = $('#cgTime'), c = $('#cgClock'); if (!g.run) { t.textContent = ''; c.style.width = '0'; return; }
-      if (!document.hidden) g.sec += dt;
+      if (!document.hidden && !g.pause) g.sec += dt;
       var left = g.limit - g.sec; c.style.width = Math.max(0, left / g.limit * 100) + '%'; c.className = left < g.limit * .3 ? 'soon' : '';
       t.className = left <= 0 ? 'late' : left < g.limit * .3 ? 'soon' : ''; t.textContent = left > 0 ? Math.ceil(left) + '초' : '읽고 답이 없음';
       if (g.sec >= g.due) {
         var l = who.nag[g.nag % who.nag.length], hit = nagHit(g.nag); bubble(l); g.nag++; g.late = (g.late || 0) + 1;
-        g.doubt = clamp(g.doubt + 3); g.due += Math.max(3, g.limit * .25); face('stare'); jolt(); hurt(g, hit, l);
+        g.doubt = clamp(g.doubt + 3); g.due += Math.max(3, g.limit * .25); face('stare'); jolt(); sfx('typo'); hurt(g, hit, l);
       }
     }
     function send(g) {
       if (!g.run) return; var inp = $('#cgText'), v = inp.value; if (!v.trim()) return;
+      if (g.pause) stay(g);
       var node = g.st.nodes[g.i], i = find(node, v);
       if (i < 0) {
         if (node.opts.some(function (x) { return match(x.t, v) === 1; })) { msg('아직 끝까지 치지 않았어요.'); return; }
@@ -230,7 +239,7 @@
         if (g.dead) return;
         var tag = document.createElement('p'); tag.className = 'cg-hit g' + r.grade;
         tag.innerHTML = '<b>' + ['무사', '찜찜', r.lie ? '말 바꾸기!' : '지뢰!', '즉사!'][r.grade] + (r.delta ? ' 멘탈 ' + (r.delta > 0 ? '+' : '−') + Math.abs(r.delta) : '') + '</b> ' + esc(why); row.appendChild(tag); down();
-        meters(); if (r.grade > 1) { face('stare'); jolt(); } else if (r.grade) face('pout'); else mood();
+        meters(); if (r.grade > 1) { face('stare'); jolt(); sfx('typo'); } else if (r.grade) face('pout'); else mood();
         lines(g, [re], function () {
           if (g.mental <= 0) { over(g); return; }
           g.i++; if (g.i < g.st.nodes.length) { ask(g); return; }
@@ -239,7 +248,7 @@
         });
       }, 350);
     }
-    function over(g) { $('#cgOpts').innerHTML = ''; $('#cgHint').disabled = true; g.clear(); face('stare'); add('cg-note', '멘탈이 탈탈 털렸어요.'); button('결과 보기', function () { result(g, false); }); }
+    function over(g) { g.over = true; $('#cgOpts').innerHTML = ''; $('#cgHint').disabled = true; g.clear(); face('stare'); add('cg-note', '멘탈이 탈탈 털렸어요.'); button('결과 보기', function () { result(g, false); }); }
     function button(t, f) { var b = add('cg-next', '<button type="button" class="main">' + t + '</button>').firstChild; b.onclick = f; if (!phone) b.focus(); }
 
     function result(g, ok) {
@@ -255,10 +264,11 @@
           return '<li><p class="q" lang="ja">' + ruby(e.her[0]) + '</p><p><span lang="ja">나: ' + ruby(e.x.t) + '</span><br>' + esc(e.x.ko) + '</p><p>' + esc(e.why) + '</p>' + (e.best && e.best !== e.x ? '<p class="fix">덜 털리는 답<br><b lang="ja">' + ruby(e.best.t) + '</b><br>' + esc(e.best.ko) + '</p>' : '') + '</li>';
         }).join('') + '</ul>' : '') +
         '<div class="cg-acts"><button type="button" id="cgAgain"' + (ok ? '' : ' class="main"') + '>다시 하기</button>' + (ok && who.stages[n + 1] ? '<button type="button" class="main" id="cgGo">다음 상황: ' + esc(who.stages[n + 1].name) + '</button>' : '') + '<button type="button" id="cgList">상황 고르기</button></div></div></div>';
-      window.scrollTo(0, 0);
+      top(); sfx(good ? 'win' : 'end');
       $('#cgAgain').onclick = function () { play(n); }; $('#cgList').onclick = list; if ($('#cgGo')) $('#cgGo').onclick = function () { play(n + 1); };
     }
     list();
+    return { list: list, stop: stop };
   }
 
   root.ChatGrill = { open: open, bust: bust, room: room, parse: parse, plain: plain, reading: reading, clean: clean, match: match, find: find, fresh: fresh, apply: apply, limit: limit, nagHit: nagHit, HIT: HIT, GOOD: GOOD };
