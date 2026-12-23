@@ -674,6 +674,9 @@ html.net .tt.narrow { --net: 28px; }
 .inapp { max-width: 420px; padding: 12px 14px; border: 1px solid #c9a24a; border-radius: 3px; background: #fff8e2; text-align: center; font-size: 14px; word-break: keep-all; }
 .inapp p { margin: 0 0 10px; }
 .card .inapp { margin: 10px 0; }
+.msg.grading { color: var(--ink); animation: grading 1.2s ease-in-out infinite alternate; }
+@keyframes grading { from { opacity: 1; } to { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { .msg.grading { animation: none; } }
 
 </style>
 </head>
@@ -3620,7 +3623,7 @@ window.JP_LEVELS = {
     }
     var c = P.queue[P.i++];
     P.cur = c; P.phase = 'type'; P.raw = ''; P.prevLen = 0; P.keys = 0; P.kd = 0; P.startTs = 0; P.res = null;
-    P.recorded = false; P.snapshot = undefined; P.lastAnswer = ''; P.tries = 0; P.hadWrong = false;
+    P.recorded = false; P.grading = null; P.snapshot = undefined; P.lastAnswer = ''; P.tries = 0; P.hadWrong = false;
     P.disp = Array.from(Kana.targetChars(c.reading)); P.cmp = P.disp.map(Kana.kataToHira);
     P.tdisp = Array.from(Kana.targetChars(c.text)); P.tcmp = P.tdisp.map(Kana.kataToHira);
     renderPractice();
@@ -3902,37 +3905,72 @@ window.JP_LEVELS = {
     var wb = $('#wrongBadge'), n = wrongCount(); wb.textContent = n; wb.hidden = !n;
   }
   function submitMeaning() {
-    var m = $('#mIn'); if (!m || P.phase !== 'meaning') return;
+    var m = $('#mIn'); if (!m || P.phase !== 'meaning' || P.grading) return;
     var ans = m.value.trim(); if (!ans) { m.focus(); return; }
     P.lastAnswer = ans; P.tries++;
     var ok = P.cur.meanings.some(function (x) { return norm(x) === norm(ans); });
     if (ok) { return complete(!P.hadWrong, false); }
+    if (aiAuto() && !offline()) return gradeMeaning(ans);
+    wrongMeaning(ans);
+  }
+  // AI가 같은 뜻인지 볼 때까지는 맞고 틀림을 말하지 않고, 오답 기록도 남기지 않는다
+  function gradeMeaning(ans) {
+    var c = P.cur, my = P.grading = {}, ok = $('#mOk'), okText = ok.textContent, late;
+    ok.disabled = true; ok.textContent = '채점 중…';
+    $('#fb').innerHTML = '<div class="msg grading" role="status">채점 중입니다…</div><div class="hint" style="margin-top:6px">내가 쓴 답: ' + esc(ans) + '</div>';
+    showFb();
+    function end(f) {
+      clearTimeout(late);
+      if (!P || P.grading !== my) return;
+      P.grading = null;
+      if (P.cur !== c && (!P.cur || P.cur.id !== c.id) || P.phase !== 'meaning' || !ok.isConnected) return;   // 그사이 넘어갔거나 모르겠어요를 눌렀다
+      ok.disabled = false; ok.textContent = okText; f();
+    }
+    late = setTimeout(function () { end(function () { wrongMeaning(ans, 'AI 채점이 늦어져서 등록된 뜻하고만 비교했어요. 같은 뜻이면 맞은 걸로 처리를 누르세요.'); }); }, 15000);
+    aiSameMeaning(c, ans).then(function (r) {
+      end(function () {
+        if (!r.same) return wrongMeaning(ans, r.why && 'AI: ' + r.why);
+        if (P.cur.meanings.indexOf(ans) < 0) P.cur.meanings.push(ans);
+        complete(!P.hadWrong, false, 'ai');
+      });
+    }, function (e) { end(function () { wrongMeaning(ans, 'AI 채점을 못 해서 등록된 뜻하고만 비교했어요. ' + aiErr(e)); }); });
+  }
+  function wrongMeaning(ans, note) {
+    var m = $('#mIn'), same = m.value.trim() === ans;
     P.hadWrong = true; recordWrong('wrong'); sfx('bad');
-    $('#fb').innerHTML = '<div class="msg bad shake">틀렸어요. 다시 입력해 보세요.</div>' +
+    $('#fb').innerHTML = '<div class="msg bad shake">틀렸어요. 다시 입력해 보세요.</div>' + (note ? '<div class="hint" style="margin-top:6px">' + esc(note) + '</div>' : '') +
       '<div class="row" style="margin-top:8px"><button class="btn" id="accept">맞은 걸로 처리</button></div>' +
       '<div class="hint" style="margin-top:6px">내가 쓴 답: ' + esc(ans) + '</div>';
     $('#accept').onclick = accept;
-    if (aiAuto()) aiCheckMeaning(ans, null);
-    else if (aiShown()) {
+    if (!aiAuto() && aiShown()) {
       var ab = document.createElement('button'); ab.className = 'btn'; ab.id = 'aiCheck'; ab.textContent = 'AI로 의미 확인';
       $('#accept').parentNode.appendChild(ab);
       ab.onclick = function () { aiCheckMeaning(ans, ab); };
     }
-    m.select(); m.focus(); requestAnimationFrame(keepInputVisible);
+    if (same) m.select();   // 채점하는 동안 고쳐 쓰던 답은 건드리지 않는다
+    m.focus(); showFb();
+  }
+  // 채점 결과가 화면 아래로 가려지지 않게 한다
+  function showFb() {
+    if (NARROW) { requestAnimationFrame(keepInputVisible); return; }
+    var fb = $('#fb'); if (fb && fb.scrollIntoView) fb.scrollIntoView({ block: 'nearest' });
   }
   // 2) 뜻 채점 보조: 등록된 답과 글자는 달라도 의미가 같으면 정답으로 인정한다.
-  function aiCheckMeaning(ans, btn) {
-    var c = P.cur, st = document.createElement('div'); st.className = 'hint'; st.style.marginTop = '6px'; st.textContent = 'AI가 같은 뜻인지 확인하는 중…'; $('#fb').appendChild(st);
-    if (btn) { btn.disabled = true; btn.textContent = '확인 중…'; }
-    function reset() { if (btn) { btn.disabled = false; btn.textContent = 'AI로 의미 확인'; } }
+  function aiSameMeaning(c, ans) {
     var prompt = AI_NOTE + '일본어 문장의 한국어 뜻을 맞히는 퀴즈의 채점이다. 학습자의 답이 등록된 정답과 같은 의미면 same=true, 의미가 다르거나 중요한 내용이 빠졌으면 false로 하고, 사소한 어미·조사·띄어쓰기 차이는 같은 뜻으로 본다. ' +
       'JSON으로만 답하라: {"same": true 또는 false, "reason": "한국어 한 문장"}\n' +
       JSON.stringify({ sentence: c.text, registered_meanings: c.meanings, learner_answer: ans });
-    aiCall(prompt, true).then(function (r) {
+    return aiCall(prompt, true).then(function (r) { return { same: !!r && r.same === true, why: r && typeof r.reason === 'string' ? r.reason : '' }; });
+  }
+  // 자동 채점을 껐을 때 'AI로 의미 확인' 버튼
+  function aiCheckMeaning(ans, btn) {
+    var c = P.cur, st = document.createElement('div'); st.className = 'hint'; st.style.marginTop = '6px'; st.textContent = 'AI가 같은 뜻인지 확인하는 중…'; $('#fb').appendChild(st);
+    btn.disabled = true; btn.textContent = '확인 중…';
+    function reset() { btn.disabled = false; btn.textContent = 'AI로 의미 확인'; }
+    aiSameMeaning(c, ans).then(function (r) {
       if (P.phase !== 'meaning' || P.lastAnswer !== ans) return;
-      var why = r && typeof r.reason === 'string' ? r.reason : '';
-      if (r && r.same === true) { accept(); toast('AI: 같은 뜻으로 봤어요. ' + why); }
-      else { reset(); st.textContent = 'AI: 다른 뜻으로 봤어요. ' + why; keepInputVisible(); }
+      if (r.same) { accept(); toast('AI: 같은 뜻으로 봤어요. ' + r.why); }
+      else { reset(); st.textContent = 'AI: 다른 뜻으로 봤어요. ' + r.why; keepInputVisible(); }
     }).catch(function (e) { reset(); if (st.isConnected) st.textContent = aiErr(e); });
   }
   // 3) 오답 설명: 틀린 글자를 짚어 주고 헷갈리기 쉬운 이유를 알려 준다.
@@ -3979,7 +4017,7 @@ window.JP_LEVELS = {
     save(); updateGoal(); updateDueBadge();
     var wb = $('#wrongBadge'), n = wrongCount(); wb.textContent = n; wb.hidden = !n;
     var head = unknown ? '<div class="msg bad">정답을 공개했어요. 오답DB에 \'모름\'으로 기록했어요.</div>' :
-      '<div class="msg ok">정답!' + (P.hadWrong && !accepted ? ' (오답DB에는 기록됐어요)' : '') + (accepted ? ' (정정했어요. 허용 답안에 추가됨)' : '') + '</div>';
+      '<div class="msg ok">정답!' + (accepted === 'ai' ? ' (AI가 같은 뜻으로 봤어요)' : '') + (P.hadWrong && accepted !== true ? ' (오답DB에는 기록됐어요)' : '') + (accepted === true ? ' (정정했어요. 허용 답안에 추가됨)' : '') + '</div>';
     $('#stage').innerHTML = head +
       '<div class="msg">뜻: <b>' + esc(c.meanings.join(' / ')) + '</b></div>' +
       '<div class="row"><button class="btn primary" id="nextBtn">다음<span class="pc"> 문장 (Enter)</span></button></div>';
