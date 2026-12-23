@@ -1,5 +1,6 @@
 /* 채팅 놀이: 추궁 버티기. 규칙(화면 없음)과 화면.
-   ChatGrill.open(el, who, { load, save, home, phone }) — 이야기는 chatyua.js 같은 데이터 파일에서 받는다. AI는 쓰지 않는다. */
+   ChatGrill.open(el, who, { load, save, home, phone, freeLeft, freeTalk }) — 이야기는 chatyua.js 같은 데이터 파일에서 받는다.
+   추궁에는 AI를 쓰지 않는다. 자유 대화는 chatgame.js의 화면을 빌린다(freeTalk). */
 (function (root) {
   'use strict';
   var Kana = root.Kana || (typeof require !== 'undefined' ? require('./kana.js') : null);
@@ -64,7 +65,7 @@
 
   /* ---------- 그림 ---------- */
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  function ruby(t) { return parse(t).map(function (a) { return a[1] ? '<ruby>' + esc(a[0]) + '<rt>' + esc(a[1]) + '</rt></ruby>' : esc(a[0]); }).join(''); }
+  function ruby(t) { return parse(t).map(function (a) { return a[1] && a[1] !== a[0] ? '<ruby>' + esc(a[0]) + '<rt>' + esc(a[1]) + '</rt></ruby>' : esc(a[0]); }).join(''); }
   // 표정: sweet 방긋 / stare 빤히(눈에 빛이 없다) / pout 뾰로통 / love 행복
   function bust(m) {
     var ink = '#2b2028', hair = '#4b3038', L = function (w) { return 'stroke="' + ink + '" stroke-width="' + w + '" stroke-linecap="round" fill="none"'; };
@@ -111,11 +112,14 @@
         '<ol class="cg-stages">' + who.stages.map(function (s, n) {
           var b = S.best[s.id];
           return '<li><button type="button" data-stage="' + n + '"><span class="cg-t"><small>' + esc(s.group) + '</small><b>' + esc(s.name) + '</b></span><span>' + (b ? (b.good ? '무사 귀환' : '겨우 버팀') + ' · 멘탈 ' + b.mental : '시작하기') + '</span></button></li>';
-        }).join('') + '</ol>' +
+        }).join('') + (function () {
+          var open = who.stages.some(function (s) { return S.best[s.id]; });   // 하나라도 버티면 열린다
+          return '<li><button type="button" id="cgFree"' + (open ? '' : ' disabled') + '><span class="cg-t"><small>AI 대화</small><b>자유 대화</b></span><span>' + (open ? '오늘 ' + api.freeLeft() + '번 남음' : '🔒 상황 하나를 버티면 열려요') + '</span></button></li>';
+        })() + '</ol>' +
         '<fieldset class="cg-pace"><legend>속도</legend>' + [['slow', '느긋하게'], ['normal', '보통'], ['hard', '빡세게']].map(function (p) { return '<label><input type="radio" name="cgPace" value="' + p[0] + '"' + (S.pace === p[0] ? ' checked' : '') + '><span>' + p[1] + '</span></label>'; }).join('') + '</fieldset>' +
-        '<p class="cg-small">과장된 개그예요. AI는 쓰지 않아요.</p></div></div>';
+        '<p class="cg-small">과장된 개그예요. 추궁에는 AI를 쓰지 않아요. 자유 대화는 답장을 AI에게 보내니 진짜 이름, 연락처, 주소는 쓰지 마세요.</p></div></div>';
       window.scrollTo(0, 0);
-      $('#cgBack').onclick = leave;
+      $('#cgBack').onclick = leave; $('#cgFree').onclick = function () { stop(); api.freeTalk(list); };
       el.querySelectorAll('[name=cgPace]').forEach(function (r) { r.onchange = function () { S.pace = r.value; api.save(S); }; });
       el.querySelectorAll('[data-stage]').forEach(function (b) { b.onclick = function () { play(+b.dataset.stage); }; });
     }

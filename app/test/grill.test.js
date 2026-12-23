@@ -40,6 +40,12 @@ ok('즉사는 멘탈 0, 회복은 100을 넘지 않는다', () => { const g = R.
 ok('답장 시간: 느긋 > 보통 > 빡셈, 폰이 더 길고, 의심이 높으면 짧다', () => all((d) => {
   const [a, b, c] = ['slow', 'normal', 'hard'].map((p) => R.limit(d, p, false, 40)); assert.ok(a > b && b > c && c >= 8); assert.ok(R.limit(d, 'normal', true, 40) > b); assert.ok(R.limit(d, 'normal', false, 100) < b);
 }));
+ok('상황 10개, 유형끼리 모여 있다', () => { const g = Yua.stages.map((s) => s.group); assert.equal(g.length, 10); assert.equal(new Set(g).size, 4); assert.equal(g.filter((x, i) => x !== g[i - 1]).length, 4); });
+ok('유아 자유 대화: 규칙이 프롬프트에 들어가고, 시오리에게는 들어가지 않는다', () => {
+  const C = require(path.join(__dirname, '..', 'chatrules.js')), S = require(path.join(__dirname, '..', 'chatstory.js')).who[0], p = C.freePrompt(Yua.chat, [], 'はい'), q = C.freePrompt(S, [], 'はい');
+  assert.ok(!(p + q).includes('undefined')); Yua.chat.free.rules.forEach((r) => { assert.ok(p.includes('- ' + r)); assert.ok(!q.includes(r)); }); S.free.rules.forEach((r) => { assert.ok(q.includes('- ' + r)); assert.ok(!p.includes(r)); }); assert.ok(p.includes('상담 전화') && q.includes('상담 전화'));
+  Yua.chat.free.hello.forEach(line); assert.deepEqual(C.readFree('{"text":"x","boundary":true}', Yua.chat), Yua.chat.refuseCasual);
+});
 console.log('grill.test.js: ' + n + ' cases ok');
 
 if (process.argv.includes('--sim')) {
