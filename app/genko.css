@@ -278,7 +278,8 @@ body { margin: 0; overflow: auto; background: #d9ddd2; background-image: radial-
 .tt.narrow .face svg { width: 78px; height: 78px; }
 .tt.narrow .mgrid { grid-template-columns: repeat(2, 1fr); }
 .tt.narrow .text-jp.gk, .tt.narrow .target.gk { --cw: 28px; }
-.tt.narrow .lt-lines .pair .src.gk { --cw: 24px; }
+.tt.narrow .lt-lines .pair .src.gk { --cw: 26px; }
+.tt.narrow .lt-lines .pair.cur .src.gk { --cw: 32px; --gap: 14px; }   /* 낱말을 손가락으로 누르기 쉽게 */
 
 /* ===== 놀이: 원고지 위 ===== */
 /* 낱말·제목 칸 띠: 글자 수만큼만 칸이 있다(위 여백 없음) */

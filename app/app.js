@@ -460,13 +460,43 @@
       else if (NARROW && !inSub()) history.pushState({ sub: 1 }, '');
     } catch (e) { }
   }
-  window.addEventListener('popstate', function () { backing = false; if (!inSub() && current !== 'menu') go('menu'); });
+  // 폰: 치던 중에 뒤로 가면 한 번 물어본다. 묻는 동안 놀이와 시간은 멈춘다(일시정지 겸용).
+  var PAUSE = 0;
+  function leaveText() {
+    if (!NARROW) return '';
+    if (G && !G.stop) return '지금 나가면 이번 놀이 점수는 남지 않아요.';
+    if (K && K.i < K.items.length && K.start) return '지금 나가면 이번 연습은 기록되지 않아요.';
+    if (current === 'long' && L && $('#ltIn') && (L.i > 0 || L.raw)) return '지금 나가면 이 글은 첫 줄부터 다시 쳐야 해요.';
+    if (current === 'word' && P && P.sess && $('#typeIn') && (P.sess.n > 0 || $('#typeIn').value)) return '지금 나가면 이번 낱말 연습의 결과를 볼 수 없어요.';
+    if (P && (P.phase === 'meaning' && $('#mIn') || P.phase === 'type' && $('#typeIn') && $('#typeIn').value)) return '지금 치던 문장은 기록되지 않아요.';
+    if (Q && $('#qIn') && Q.i > 0 && Q.i < Q.list.length) return '지금 나가면 퀴즈 결과를 볼 수 없어요.';
+    return '';
+  }
+  function askLeave(text) {
+    PAUSE = performance.now();
+    showPop('잠깐 멈춤', '<p style="text-align:center;margin:4px 0 8px">' + esc(text) + '</p>', [{ t: '계속하기', f: resume }, { t: '그만하기', f: function () { go('menu'); } }]);
+  }
+  function resume() {
+    var d = performance.now() - PAUSE; PAUSE = 0; closePop();
+    if (K && K.start) K.start += d;
+    if (L && L.start) L.start += d;
+    if (P && P.startTs) P.startTs += d;
+    var f = $('#gIn') || $('#kIn') || $('#ltIn') || $('#typeIn:not(:disabled)') || $('#mIn') || $('#qIn:not(:disabled)');
+    if (f) { f.focus(); requestAnimationFrame(keepInputVisible); }
+  }
+  window.addEventListener('popstate', function () {
+    backing = false; if (inSub() || current === 'menu') return;
+    var open = !!$('#tt .pop-back'), text = leaveText();
+    if (!text) { go('menu'); return; }
+    trackBack(current);                                      // 이미 한 칸 돌아갔으므로 다시 채워 둔다
+    if (PAUSE) resume(); else if (open) closePop(); else askLeave(text);
+  });
   // 이어하기: 마지막으로 연 연습(이 기기에만 기억)
   var LAST_LS = 'jp-typing-last';
   function lastMode() { var v = null; try { v = localStorage.getItem(LAST_LS); } catch (e) { } return MENU.filter(function (m) { return m.v === v; })[0]; }
   function go(v) {
     if (!TITLES[v]) v = 'menu';
-    current = v; setTitle(v); trackBack(v);
+    PAUSE = 0; current = v; setTitle(v); trackBack(v);
     if (/^(kana|word|practice|long)$/.test(v)) try { localStorage.setItem(LAST_LS, v); } catch (e) { }
     updateBadges(); stopKana(); stopGame(); closePop();
     view.scrollTop = 0; if (NARROW) window.scrollTo(0, 0);
@@ -484,7 +514,7 @@
     else { current = 'menu'; renderMenu(); }
   }
   // data-go="화면" 이 붙은 것은 어디서든 눌러서 그 화면으로 간다
-  document.addEventListener('click', function (e) { var b = e.target.closest('[data-go]'); if (b) { e.preventDefault(); go(b.dataset.go); } });
+  document.addEventListener('click', function (e) { var b = e.target.closest('[data-go]'); if (b) { e.preventDefault(); var ask = b.closest('.tt-top') && leaveText(); if (ask) askLeave(ask); else go(b.dataset.go); } });
   // 내 문장 · 단어장 위쪽의 작은 탭
   function libTabs(active) {
     return '<div class="row" style="margin-bottom:8px"><button class="btn sm' + (active === 'sentences' ? ' primary' : '') + '" data-go="sentences">내 문장</button>' +
@@ -756,7 +786,7 @@
       if (e.key.length === 1 || e.key === 'Process') { if (!P.startTs) P.startTs = performance.now(); P.kd++; }
     });
     // 일본어 IME(히라가나 모드)로 쳐도 조합 중인 가나를 바로 채점한다.
-    inp.addEventListener('input', function (e) { if (!P.startTs && inp.value) P.startTs = performance.now(); onType(!!e.isComposing); });
+    inp.addEventListener('input', function (e) { if (!P.startTs && inp.value) P.startTs = performance.now(); onType(!!e.isComposing || NARROW && /[^\x00-\x7f]/.test(inp.value)); });   // 아이폰은 조합 중이라고 안 알려 줄 때가 있다
     inp.addEventListener('compositionstart', function () { if (!P.startTs) P.startTs = performance.now(); });
     inp.addEventListener('compositionend', function () { onType(false); });
     inp.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); e.stopPropagation(); checkDone(true); } });
@@ -897,8 +927,9 @@
   // 조합(IME 변환) 중에는 끝내지 않는다. 한자로 바꾼 뒤 Enter로 확정해야 한자 입력을 채점할 수 있다.
   function checkDone(force, composing) {
     var t = typedArr(force), b = base(t.arr);
-    if (!t.arr.length || (t.pend !== '' && !force) || (composing && !force)) return;
+    if (!t.arr.length || (t.pend !== '' && !force) || (composing && !force && !NARROW)) return;
     var a = align(t.arr, b.c), last = a.ops[a.ops.length - 1];
+    if (composing && !force && (a.matches !== b.c.length || a.ins)) return;   // 폰에서는 끝까지 맞게 쳤으면 확정하지 않아도 넘어간다
     // 글자 수가 찼거나, 정답의 마지막 글자까지 맞게 쳤으면 끝낸다. 글자를 빠뜨렸어도 Enter/입력 완료로 끝낼 수 있다.
     if (force || t.arr.length >= b.c.length || (a.end === b.c.length && last && last.k === 'm')) finishTyping(t.arr, b);
   }
@@ -946,7 +977,7 @@
     $('#stage').innerHTML =
       '<div class="msg">타수 <b>' + cpm + '</b> · 정확도 <b>' + acc + '%</b></div>' + (ok < total ? aiExplainHtml() : '') +
       '<label class="f" style="margin:0">뜻을 한국어로 입력하세요' +
-      '<input type="text" id="mIn" autocomplete="off" enterkeyhint="done" placeholder="뜻을 입력하고 Enter"></label>' +
+      '<input type="text" id="mIn" autocomplete="off" enterkeyhint="done" placeholder="' + (NARROW ? '뜻을 입력하세요' : '뜻을 입력하고 Enter') + '"></label>' +
       '<div class="row"><button class="btn primary" id="mOk">확인</button><button class="btn" id="mUnknown">모르겠어요</button></div>' +
       '<div id="fb"></div>';
     if (ok < total) aiExplainBind(inp.value, b.m === 'text' ? P.cur.text : P.cur.reading);
@@ -1237,7 +1268,7 @@
     view.innerHTML = '<div class="card"><div class="pmeta"><span class="chip">단어 퀴즈 ' + (Q.i + 1) + ' / ' + Q.list.length + '</span><button class="btn sm" id="qQuit">그만하기</button></div>' +
       '<div class="text-jp" lang="ja">' + esc(v.w) + '</div>' +
       '<div class="echo" lang="ja" id="qHint">' + (v.r && v.r !== v.w ? '<button class="btn sm" id="qHintBtn">읽기 보기</button>' : '') + '</div>' +
-      '<input type="text" id="qIn" autocomplete="off" enterkeyhint="done" placeholder="뜻을 입력하고 Enter">' +
+      '<input type="text" id="qIn" autocomplete="off" enterkeyhint="done" placeholder="' + (NARROW ? '뜻을 입력하세요' : '뜻을 입력하고 Enter') + '">' +
       '<div class="row" style="margin-top:10px"><button class="btn primary" id="qOk">확인</button><button class="btn" id="qUnknown">모르겠어요</button></div>' +
       '<div class="stage" id="qFb"></div></div>';
     var inp = $('#qIn'); inp.focus();
@@ -1837,7 +1868,7 @@
         (st && st.tr ? '<div class="hint" style="margin-top:6px">내 번역: ' + esc(st.tr.slice(0, 80)) + (st.tr.length > 80 ? '…' : '') + '</div>' : '') +
         (t.mine && aiShown() ? '<div style="margin-top:6px"><button class="btn sm" id="ltFuri">' + (t.ruby ? 'AI 후리가나 다시 달기' : 'AI로 후리가나 달기') + '</button> <span class="hint" id="ltFuriMsg"></span></div>' : '') +
         (t.mine && !t.ruby ? '<div class="hint" style="margin-top:6px">이 글에는 아직 후리가나가 없어요.</div>' : '') +
-        '<div class="hint" style="margin-top:6px">한 줄씩 한자까지 변환해서 치고 Enter로 넘어가요. 원문의 낱말을 누르면 단어장에 저장해요. 다 치면 결과와 함께 번역을 확인할 수 있어요.</div></div>' : '');
+        '<div class="hint" style="margin-top:6px">' + (NARROW ? '한 줄씩 한자까지 바꿔서 치고 <b>이 줄 완료</b>를 눌러요.' : '한 줄씩 한자까지 변환해서 치고 Enter로 넘어가요.') + ' 원문의 낱말을 누르면 단어장에 저장해요. 다 치면 결과와 함께 번역을 확인할 수 있어요.</div></div>' : '');
     $('.lt-list').scrollTop = top;
     Array.prototype.forEach.call(view.querySelectorAll('[data-lt]'), function (b) {
       b.onclick = function () { LSEL = b.dataset.lt; renderLongSelect(); };
@@ -1931,7 +1962,7 @@
       html += '<div class="pair dim"><div class="src">' + longSrcHtml(ln, j) + '</div><div class="typed">' + (r ? r.html + ' <span class="hint">' + r.acc + '%</span>' : '<span class="hint">건너뜀</span>') + '</div></div>';
     }
     if (L.i < L.lines.length) html += '<div class="pair cur"><div class="src">' + longSrcHtml(L.lines[L.i], L.i) + '</div>' +
-      '<div class="band"><input type="text" id="ltIn" autocomplete="off" autocapitalize="off" autocorrect="off" enterkeyhint="next" spellcheck="false" aria-label="이 줄 입력" placeholder="이 줄을 치고 Enter"></div></div>';
+      '<div class="band"><input type="text" id="ltIn" autocomplete="off" autocapitalize="off" autocorrect="off" enterkeyhint="next" spellcheck="false" aria-label="이 줄 입력" placeholder="' + (NARROW ? '이 줄을 치세요' : '이 줄을 치고 Enter') + '"></div></div>';
     for (j = L.i + 1; j < Math.min(L.lines.length, L.i + near + 1); j++) html += '<div class="pair"><div class="src dim">' + longSrcHtml(L.lines[j], j) + '</div></div>';
     $('#ltLines').innerHTML = html;
     $('#ltN').textContent = Math.min(L.i + 1, L.lines.length);
@@ -2196,6 +2227,7 @@
     function frame(ts) {
       if (g.stop) return;
       if (!g.last) { g.last = ts; g.next = ts + 300; }
+      if (PAUSE) { g.next += ts - g.last; g.last = ts; g.raf = requestAnimationFrame(frame); return; }
       var nh = NARROW ? f.clientHeight : H;                  // 자판이 오르내리면 칸 높이가 바뀐다
       if (nh > 60 && nh !== H) { g.items.forEach(function (it) { if (it.y > 0) it.y = it.y * nh / H; }); H = nh; }
       var dt = Math.min(0.05, (ts - g.last) / 1000); g.last = ts;
@@ -2273,7 +2305,7 @@
     layer(); hud();
     var t0 = performance.now();
     g.tm = setInterval(function () {
-      var now = performance.now(); if (NARROW && document.hidden) { t0 = now; return; }   // 폰에서 다른 앱으로 간 동안은 멈춘다
+      var now = performance.now(); if (PAUSE || NARROW && document.hidden) { t0 = now; return; }   // 폰에서 다른 앱으로 간 동안은 멈춘다
       g.left -= (now - t0) / 1000; t0 = now; hud();
       if (g.left <= 0) {
         g.missed = g.tiles.filter(function (t) { return !t.open; }).map(function (t) { return t.d; });
