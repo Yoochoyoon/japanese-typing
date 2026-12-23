@@ -2364,21 +2364,30 @@
     view.innerHTML = '<div class="prac game"><div class="board g-hud">' + hud + '</div><div class="g-field" id="gf"></div>' +
       '<div class="band"><input type="text" id="gIn" autocomplete="off" autocapitalize="off" autocorrect="off" enterkeyhint="go" spellcheck="false" aria-label="낱말 입력" placeholder="' + (NARROW ? '낱말을 치세요' : '낱말을 치세요 (로마자·가나·한자)') + '"></div></div>';
     if (NARROW) window.scrollTo(0, 0);
-    var inp = $('#gIn'), comp = false, prev = '', used = 0; inp.focus(); requestAnimationFrame(keepInputVisible);
+    var inp = $('#gIn'), comp = false, prev = '', used = 0, busy = false, doneAt = 0; inp.focus(); requestAnimationFrame(keepInputVisible);
+    // 자판이 붙들고 있는 조합을 끝낸다. 숨은 칸에 잠깐 들렀다 오면 자판은 내려가지 않고 조합만 끝난다
+    var hop = document.createElement('input'); hop.type = 'text'; hop.className = 'hop'; hop.tabIndex = -1; hop.autocomplete = 'off'; hop.setAttribute('aria-hidden', 'true');
+    inp.parentNode.appendChild(hop);
+    function endCompose() {
+      if (document.activeElement !== inp) return;
+      busy = true; try { hop.focus({ preventScroll: true }); inp.value = ''; inp.focus({ preventScroll: true }); } finally { busy = false; }
+      hop.value = ''; comp = false;
+    }
     // 폰 자판은 거의 늘 '조합 중'이라 조합 중에도 맞는지 본다. 맞혀서 비운 글자를 자판이 되살리면 그만큼 건너뛴다.
     function strip() {
-      var v = inp.value, back = prev && v.indexOf(prev) === 0 && (v.length > prev.length || prev.length > 1);
+      var v = inp.value, back = prev && v.indexOf(prev) === 0 && (v.length > prev.length || prev.length > 1 && performance.now() - doneAt < 300);
       used = back ? prev.length : 0; if (!back && v) prev = '';
     }
     inp.raw = function () { return inp.value.slice(used); };
-    inp.done = function () { prev = comp || NARROW ? inp.value : ''; used = 0; inp.value = ''; };
+    inp.done = function () { prev = comp || NARROW ? inp.value : ''; used = 0; doneAt = performance.now(); if (prev) endCompose(); inp.value = ''; };   // 조합을 끝낸 뒤에 비워야 자판이 되살리지 않는다
     $('#gf').addEventListener('mousedown', function (e) { e.preventDefault(); inp.focus(); });
     inp.addEventListener('keydown', function (e) {
       if (e.key.length === 1 || e.key === 'Process') G && G.keys++;
       if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); e.stopPropagation(); if (G && !G.check(true)) { sfx('typo'); G.typo++; inp.classList.remove('g-no'); void inp.offsetWidth; inp.classList.add('g-no'); inp.select(); } }
     });
-    inp.addEventListener('input', function (e) { comp = e.isComposing; if (G && (!comp || NARROW)) { strip(); G.check(false); } });
+    inp.addEventListener('input', function (e) { if (busy) return; comp = e.isComposing; if (G && (!comp || NARROW)) { strip(); G.check(false); } });
     inp.addEventListener('compositionend', function () {
+      if (busy) return;
       comp = false; strip(); if (used) { inp.value = inp.value.slice(used); used = 0; prev = ''; }
       if (G) G.check(false);
     });
