@@ -1,4 +1,5 @@
 /* 채팅 놀이 화면. ChatGame.mount(el, { ask, load, save })
+   첫 화면에서 상대를 고른다. 상대를 더하려면 mount 안의 CAST에 한 줄을 더한다.
    ask(prompt, signal) → Promise<글자>. 어떤 AI를 쓰는지는 여기서 모른다. */
 (function (root) {
   'use strict';
@@ -46,13 +47,31 @@
     var phone = window.matchMedia && matchMedia('(pointer: coarse)').matches;
     el.classList.add('cg');
     function $(s) { return el.querySelector(s); }
-    function keep() { api.save({ done: S.done, noTimer: !!S.noTimer, free: S.free, all: !!S.all }); }
+    function keep() { api.save({ done: S.done, noTimer: !!S.noTimer, free: S.free, all: !!S.all, grill: S.grill }); }
 
-    /* ---------- 첫 화면 ---------- */
+    /* ---------- 상대 고르기 ---------- */
+    S.grill = S.grill || {};
+    var Grill = root.ChatGrill, Yua = root.ChatYua, CAST = [
+      { title: '시오리와 채팅', sub: '천천히 친해지기', text: '일본어 답장을 직접 지어서 써요. 첫 만남부터 연인까지, 호감도를 지키며 가까워져요.', tag: 'AI가 답장을 판정해요', art: function () { return room() + '<div class="cg-bust">' + bust('calm') + '</div>'; },
+        state: function () { return '단계 ' + who.stages.filter(function (s) { return S.done[s.id]; }).length + ' / ' + who.stages.length; }, go: home },
+      { title: '유아의 추궁 버티기', sub: '빨리 받아치기', text: '집착 여친의 끝없는 질문에 답장을 골라 빨리 쳐요. 지뢰를 피하고, 했던 말을 기억하세요.', tag: 'AI를 쓰지 않아요', art: function () { return Grill.room() + '<div class="cg-bust">' + Grill.bust('stare') + '</div>'; },
+        state: function () { var b = (S.grill.yua || {}).best || {}; return '상황 ' + Yua.stages.filter(function (s) { return b[s.id]; }).length + ' / ' + Yua.stages.length; },
+        go: function () { stop(); Grill.open(el, Yua, { phone: phone, home: cast, load: function () { return S.grill.yua; }, save: function (v) { S.grill.yua = v; keep(); } }); } }
+    ];
+    function cast() {
+      stop(); el.dataset.view = 'cast'; delete el.dataset.who;
+      el.innerHTML = '<div class="cg-cast"><h1>채팅 게임</h1><p class="cg-lead">누구와 이야기할까요?</p><ul>' + CAST.map(function (c, i) {
+        return '<li><button type="button" data-cast="' + i + '"><span class="cg-hero">' + c.art() + '</span><span class="cg-ct"><small>' + esc(c.sub) + '</small><b>' + esc(c.title) + '</b><span>' + esc(c.text) + '</span><em><span>' + esc(c.tag) + '</span><span>' + esc(c.state()) + '</span></em></span></button></li>';
+      }).join('') + '</ul></div>';
+      window.scrollTo(0, 0);
+      el.querySelectorAll('[data-cast]').forEach(function (b) { b.onclick = function () { CAST[+b.dataset.cast].go(); }; });
+    }
+
+    /* ---------- 시오리: 단계 고르기 ---------- */
     function home() {
-      stop(); el.dataset.view = 'home';
+      stop(); el.dataset.view = 'home'; delete el.dataset.who;
       el.innerHTML = '<div class="cg-home"><div class="cg-hero">' + room() + '<div class="cg-bust">' + bust('calm') + '</div></div><div class="cg-side">' +
-        '<h1>시오리와 채팅</h1><p class="cg-lead"><b lang="ja">' + esc(who.name) + '</b> ' + esc(who.ko) + '<br>' + esc(who.intro) + '</p>' +
+        '<button type="button" class="cg-back" id="cgBack">← 상대 고르기</button><h1>시오리와 채팅</h1><p class="cg-lead"><b lang="ja">' + esc(who.name) + '</b> ' + esc(who.ko) + '<br>' + esc(who.intro) + '</p>' +
         '<p>메시지에 일본어로 직접 답장하세요. 분위기, 말투, 오타, 답장 시간에 따라 호감도가 오르내려요. 0이 되면 그 단계를 처음부터 다시 해요. 한 단계를 통과하면 다음 단계가 열려요.</p>' +
         '<ol class="cg-stages">' + who.stages.map(function (s, n) {
           var d = S.done[s.id], open = !n || S.all || !!S.done[who.stages[n - 1].id], ready = open && s.scenes.length;   // 앞 단계를 통과해야 열린다
@@ -64,6 +83,7 @@
         (api.test ? '<label class="cg-check"><input type="checkbox" id="cgAll"' + (S.all ? ' checked' : '') + '> 테스트: 모든 단계 열기</label><p><button type="button" id="cgJudge">판정 시험</button></p>' : '') +
         '<label class="cg-check"><input type="checkbox" id="cgTimer"' + (S.noTimer ? '' : ' checked') + '> 답장 시간 재기 <span>(늦으면 호감도가 조금 내려가요)</span></label>' +
         '<p class="cg-small">답장은 AI에게 보내서 판정해요. 진짜 이름, 연락처, 주소는 쓰지 마세요. 대화 내용은 저장하지 않아요.</p></div></div>';
+      $('#cgBack').onclick = cast; window.scrollTo(0, 0);
       $('#cgTimer').onchange = function () { S.noTimer = !this.checked; keep(); };
       if (api.test) {
         $('#cgAll').onchange = function () { S.all = this.checked; keep(); home(); };
@@ -294,10 +314,10 @@
       if (innerWidth !== wide) { wide = innerWidth; full = 0; }
       full = Math.max(full, vv.height); el.style.setProperty('--vvh', Math.round(vv.height) + 'px');
       var was = el.classList.contains('kbd'), now = phone && vv.height < full * .75; el.classList.toggle('kbd', now);
-      if (now && G) { window.scrollTo(0, 0); if (!was) down(); }
+      if (now && el.dataset.view === 'play') { window.scrollTo(0, 0); if (!was) down(); }
     }
     if (vv) { vv.addEventListener('resize', fit); fit(); }
-    home();
+    cast();
   }
 
   root.ChatGame = { mount: mount };

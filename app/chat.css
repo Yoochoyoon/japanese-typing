@@ -119,3 +119,48 @@
   .cg.kbd .cg-log { padding-block: 8px; } .cg.kbd .cg-foot { padding-block: 6px; }
 }
 @media (prefers-reduced-motion: reduce) { .cg * { animation: none !important; transition: none !important; } }
+
+/* 상대 고르기 */
+.cg-cast { max-width: 1040px; margin: 0 auto; padding: 40px clamp(16px, 4vw, 40px); }
+.cg-cast ul { list-style: none; margin: 24px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 20px; }
+.cg-cast li { display: flex; }
+.cg .cg-cast button { width: 100%; display: flex; flex-direction: column; padding: 0; text-align: left; overflow: hidden; color: var(--fg); }
+.cg-cast .cg-hero { display: block; width: 100%; height: 240px; flex: none; }
+.cg-cast .cg-bust { height: 92%; }
+.cg-ct { display: flex; flex-direction: column; flex: 1; gap: 4px; width: 100%; padding: 14px 18px 16px; border-top: 2px solid var(--grid); }
+.cg-ct small { font-size: 14px; color: var(--accent); font-weight: 700; }
+.cg-ct b { font: 700 24px/1.25 "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif KR", "Batang", serif; color: var(--ink); }
+.cg-ct em { font-style: normal; font-size: 14px; color: var(--muted); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; margin-top: auto; padding-top: 8px; }
+.cg .cg-back { margin-bottom: 14px; }
+
+/* 추궁 버티기 */
+.cg ruby rt { font-size: .56em; line-height: 1.1; color: var(--muted); font-weight: 400; }
+.cg-t { display: grid; } .cg-t small { font-size: 13px; }
+.cg-stages button > span:last-child { flex: none; }
+.cg-pace { border: 0; padding: 0; margin: 0 0 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.cg-pace legend { float: left; margin-right: 8px; font-weight: 700; }
+.cg-pace label { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-right: 10px; cursor: pointer; }
+.cg-pace input { width: 20px; height: 20px; accent-color: var(--accent); }
+.cg-bar i.sus { background: #6b4a86; }
+.cg[data-who=grill] .cg-bar i { background: #2e7a4f; } .cg[data-who=grill] .cg-bar i.lo { background: var(--bad); } .cg[data-who=grill] .cg-bar i.sus { background: #6b4a86; }
+.cg-two .cg-meter > span { min-width: 3.6em; } .cg-two .cg-meter > b { min-width: 3ch; }
+.cg[data-who=grill] .cg-info { min-height: 150px; } .cg[data-who=grill] .cg-top .cg-bust { bottom: 150px; }
+.cg-clock { height: 5px; background: var(--line); margin-bottom: 8px; } .cg-clock i { display: block; height: 100%; background: var(--accent); } .cg-clock i.soon { background: var(--bad); }
+.cg-opts { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 6px; }
+.cg-opts li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; padding: 6px 12px; border: 1.5px dashed var(--grid); background: #fff; font-size: 18px; line-height: 1.75; }
+.cg-opts li.on { border-style: solid; border-color: var(--accent); background: var(--soft); }
+.cg-opts small { font-size: 14px; color: var(--muted); }
+.cg-form { position: relative; }
+.cg-form input { flex: 1; min-height: 46px; padding: 9px 12px; font-size: 17px; color: var(--fg); background: #fff; border: 1.5px solid var(--grid); border-radius: 4px; }
+.cg-form .cg-hop { position: absolute; left: 90px; bottom: 0; width: 1px; min-height: 0; height: 1px; padding: 0; border: 0; opacity: 0; pointer-events: none; }
+.cg .cg-hit { margin: 4px 0 0; font-size: 14px; text-align: right; color: var(--muted); } .cg-hit.g0 b { color: var(--accent); } .cg-hit.g1 b { color: #8a5a00; } .cg-hit.g2 b, .cg-hit.g3 b { color: var(--bad); }
+.cg-worst { margin: 0 0 12px; padding: 12px 16px; background: #f4e6ea; border: 1.5px solid #d6a5b1; } .cg-worst b { font-size: 20px; line-height: 1.8; }
+.cg-play.jolt { animation: cgJolt .32s; }
+@keyframes cgJolt { 20% { transform: translateX(-7px); } 45% { transform: translateX(6px); } 70% { transform: translateX(-4px); } }
+@media (max-width: 719px) {
+  .cg-cast { padding: 20px 16px 32px; } .cg-cast ul { margin-top: 12px; gap: 14px; } .cg-cast .cg-hero { height: 150px; }
+  .cg[data-who=grill] .cg-info { min-height: 0; } .cg[data-who=grill] .cg-top .cg-bust { bottom: 74px; }
+  .cg-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } .cg-two .cg-meter { gap: 5px; } .cg-two .cg-meter > span { min-width: 0; white-space: nowrap; }
+  .cg-opts { gap: 4px; } .cg-opts li { font-size: 16px; line-height: 1.6; padding: 2px 10px; }
+  .cg.kbd .cg-opts { margin-bottom: 5px; } .cg.kbd .cg-clock { margin-bottom: 5px; }
+}
