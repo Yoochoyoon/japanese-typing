@@ -68,6 +68,16 @@ const J = (o) => JSON.stringify(Object.assign({ mood: 0, tone: 0, typo: 0, why: 
   await ok('연결·한도 오류는 다시 부르지 않고 알린다', async () => {
     let c = 0; await assert.rejects(R.judge(() => { c++; return Promise.reject({ code: 'rate_limited' }); }, who, st, 0, [], 'はい'), (e) => e.code === 'rate_limited'); assert.equal(c, 1);
   });
+  await ok('예문을 그대로 치면 AI를 부르지 않고 좋은 답장으로 넘긴다', async () => {
+    let c = 0; const ask = () => { c++; return J({}); };
+    for (const s of who.stages) for (let i = 0; i < 6; i++) { const v = await R.judge(ask, who, s, i, [], s.scenes[i].example[0].replace(/[。、]/g, ' ')); assert.ok(v.warm && !v.failed && !v.reaction); }
+    assert.equal(c, 0); await R.judge(ask, who, st, 0, [], 'はい'); assert.equal(c, 1);
+  });
+  await ok('고칠 것이 없을 때의 짧은 답도 읽고, 지난 대화에 상대의 마지막 말을 두 번 넣지 않는다', () => {
+    const v = R.read('{"mood":0,"tone":0,"typo":0,"warm":true,"reaction":"はい。"}', 'はい'); assert.ok(v.warm); assert.equal(v.fixed, '');
+    const h = [{ from: 'me', text: '前の話' }, { from: 'しおり', text: 'そうなんですね。' }].concat(st.scenes[1].her.map((l) => ({ from: 'しおり', text: l[0] })));
+    const p = R.prompt(who, st, 1, h, 'はい'); assert.equal(p.split(st.scenes[1].her[1][0]).length, 2); assert.ok(p.includes('前の話') && p.includes('そうなんですね。'));
+  });
   await ok('소세키의 달 인용을 판정 기준이 안다', () => {
     const p = R.prompt(who, st, 2, [], '今日は月が綺麗ですね').split('\n[데이터]\n')[0]; assert.ok(p.includes('「月が綺麗ですね」 → mood 0, warm true')); assert.ok(p.includes('수줍어한다'));
   });

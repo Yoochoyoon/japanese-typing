@@ -25,10 +25,10 @@ ok('한쪽에서 지운 것은 지워진 채로, 다른 쪽이 고친 것은 남
   r.vocab[0].due = '2026-12-30'; assert.equal(Merge.merge(l, r, b).vocab.length, 2);
 });
 ok('채팅 게임: 두 기기에서 넘은 단계가 모두 남고, 기록은 더 좋은 쪽', function () {
-  var l = st({ updatedAt: 5, chat: { done: { a: { best: 60 }, b: { best: 90 } }, noTimer: true, free: { day: '2026-12-23', n: 4 }, grill: { yua: { pace: 'hard', best: { x: { mental: 40, good: true }, y: { mental: 90, good: false } } } } } });
-  var r = st({ updatedAt: 3, chat: { done: { a: { best: 80 }, c: { best: 55 } }, free: { day: '2026-12-23', n: 9 }, grill: { yua: { pace: 'slow', best: { x: { mental: 70, good: false }, y: { mental: 20, good: true }, z: { mental: 5 } } } } } });
+  var l = st({ updatedAt: 5, chat: { done: { a: { best: 60 }, b: { best: 90 } }, noTimer: true, free: { day: '2026-12-23', n: 4 }, judge: { day: '2026-12-22', n: 50 }, grill: { yua: { pace: 'hard', best: { x: { mental: 40, good: true }, y: { mental: 90, good: false } } } } } });
+  var r = st({ updatedAt: 3, chat: { done: { a: { best: 80 }, c: { best: 55 } }, free: { day: '2026-12-23', n: 9 }, judge: { day: '2026-12-23', n: 6 }, grill: { yua: { pace: 'slow', best: { x: { mental: 70, good: false }, y: { mental: 20, good: true }, z: { mental: 5 } } } } } });
   var m = Merge.merge(l, r, null), m2 = Merge.merge(r, l, null);
-  assert.equal(m.chat.done.a.best, 80); assert.equal(Object.keys(m.chat.done).length, 3); assert.equal(m.chat.free.n, 9);
+  assert.equal(m.chat.done.a.best, 80); assert.equal(Object.keys(m.chat.done).length, 3); assert.equal(m.chat.free.n, 9); assert.equal(m.chat.judge.n, 6);
   assert.equal(m.chat.grill.yua.best.x.good, true); assert.equal(m.chat.grill.yua.best.y.mental, 20); assert.ok(m.chat.grill.yua.best.z);
   assert.ok(Merge.same(m.chat.done, m2.chat.done)); assert.ok(Merge.same(m.chat.grill.yua.best, m2.chat.grill.yua.best));
   m = Merge.merge(l, st({}), null); assert.ok(Merge.same(m.chat, l.chat), 'one side only'); assert.equal(Merge.merge(st({}), st({}), null).chat, undefined);

@@ -134,8 +134,11 @@
       out.chat = map(lc, rc, bc, newer);
       out.chat.done = map(lc.done, rc.done, {}, more('best'));
       out.chat.grill = map(lc.grill, rc.grill, bc.grill, function (l, r, b) { var v = map(l, r, b, newer); v.best = map(l.best, r.best, {}, more('mental')); return v; });
-      var lf = lc.free || {}, rf = rc.free || {};
-      out.chat.free = (lf.day || '') === (rf.day || '') ? ((lf.n || 0) >= (rf.n || 0) ? lf : rf) : (lf.day || '') > (rf.day || '') ? lf : rf;
+      // 하루 횟수(자유 대화, 판정): 늦은 날짜, 같은 날이면 많이 쓴 쪽
+      ['free', 'judge'].forEach(function (k) {
+        var a = lc[k], b = rc[k]; if (!a || !b) { if (a || b) out.chat[k] = a || b; return; }
+        out.chat[k] = (a.day || '') === (b.day || '') ? ((a.n || 0) >= (b.n || 0) ? a : b) : (a.day || '') > (b.day || '') ? a : b;
+      });
     }
     // 첫 로그인에서는 계정의 설정을 따른다
     out.settings = map(local.settings, remote.settings, base.settings, has ? newer : function (l, r) { return r; });

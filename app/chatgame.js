@@ -44,7 +44,7 @@
 
   function mount(el, api) {
     var who = Story.who[0], S = null, G = null, raf = 0, sub = null;
-    function read() { S = api.load() || {}; S.done = S.done || {}; S.free = S.free || { day: '', n: 0 }; S.grill = S.grill || {}; }
+    function read() { S = api.load() || {}; S.done = S.done || {}; S.free = S.free || { day: '', n: 0 }; S.judge = S.judge || { day: '', n: 0 }; S.grill = S.grill || {}; }
     read();
     var phone = window.matchMedia && matchMedia('(pointer: coarse)').matches;
     el.classList.add('cg');
@@ -54,7 +54,7 @@
     function off() { return api.aiOff ? api.aiOff() : ''; }
     function offHtml() { var t = off(); return t ? '<div class="cg-off"><p>' + esc(t) + '</p>' + (api.signIn ? '<button type="button" class="main" id="cgLogin">구글로 로그인</button>' : '') + '</div>' : ''; }
     function offBind() { var b = $('#cgLogin'); if (b) b.onclick = function () { b.disabled = true; api.signIn().then(null, function (e) { b.disabled = false; el.querySelector('.cg-off p').textContent = (e && e.message) || '로그인하지 못했어요.'; }); }; }
-    function keep() { api.save({ done: S.done, noTimer: !!S.noTimer, free: S.free, all: !!S.all, grill: S.grill }); }
+    function keep() { api.save({ done: S.done, noTimer: !!S.noTimer, free: S.free, judge: S.judge, all: !!S.all, grill: S.grill }); }
 
     /* ---------- 상대 고르기 ---------- */
     // 대화 화면에 나오는 상대: 인물 데이터와 그림
@@ -84,15 +84,15 @@
         '<button type="button" class="cg-back" id="cgBack">← 상대 고르기</button><h1>시오리와 채팅</h1><p class="cg-lead"><b lang="ja">' + esc(who.name) + '</b> ' + esc(who.ko) + '<br>' + esc(who.intro) + '</p>' +
         '<p>메시지에 일본어로 직접 답장하세요. 분위기, 말투, 오타, 답장 시간에 따라 호감도가 오르내려요. 0이 되면 그 단계를 처음부터 다시 해요. 한 단계를 통과하면 다음 단계가 열려요.</p>' +
         offHtml() + '<ol class="cg-stages">' + who.stages.map(function (s, n) {
-          var d = S.done[s.id], open = !n || S.all || !!S.done[who.stages[n - 1].id], ready = open && s.scenes.length;   // 앞 단계를 통과해야 열린다
-          return '<li><button type="button" data-stage="' + n + '"' + (ready && !off() ? '' : ' disabled') + '><b>' + esc(s.name) + '</b><span>' + (!open ? '🔒 아직 열리지 않았어요' : !ready ? '다음 이야기를 쓰는 중이에요' : d ? '최고 호감도 ' + d.best : '시작하기') + '</span></button></li>';
+          var d = S.done[s.id], open = !n || S.all || !!S.done[who.stages[n - 1].id], ready = open && s.scenes.length, spent = ready && !judgeLeft();   // 앞 단계를 통과해야 열린다
+          return '<li><button type="button" data-stage="' + n + '"' + (ready && !spent && !off() ? '' : ' disabled') + '><b>' + esc(s.name) + '</b><span>' + (!open ? '🔒 아직 열리지 않았어요' : !ready ? '다음 이야기를 쓰는 중이에요' : d ? '최고 호감도 ' + d.best : '시작하기') + '</span></button></li>';
         }).join('') + (function () {
           var last = who.stages[who.stages.length - 1], open = S.all || S.done[last.id];
           return '<li><button type="button" id="cgFree"' + (open && !off() ? '' : ' disabled') + '><b>자유 대화</b><span>' + (open ? '오늘 ' + freeLeft() + '번 남음' : '🔒 결말을 보면 열려요') + '</span></button></li>';
         })() + '</ol>' +
         (api.test ? '<label class="cg-check"><input type="checkbox" id="cgAll"' + (S.all ? ' checked' : '') + '> 테스트: 모든 단계 열기</label><p><button type="button" id="cgJudge">판정 시험</button></p>' : '') +
         '<label class="cg-check"><input type="checkbox" id="cgTimer"' + (S.noTimer ? '' : ' checked') + '> 답장 시간 재기 <span>(늦으면 호감도가 조금 내려가요)</span></label>' +
-        '<p class="cg-small">답장은 AI에게 보내서 판정해요. 진짜 이름, 연락처, 주소는 쓰지 마세요. 대화 내용은 저장하지 않아요.</p></div></div>';
+        '<p class="cg-small">' + (off() ? '' : judgeLeft() ? '오늘 남은 답장 판정 ' + judgeLeft() + '번. 예문을 그대로 치면 줄지 않아요.<br>' : '오늘 답장 판정 ' + R.JUDGE_DAY + '번을 다 썼어요. 내일 다시 할 수 있어요.<br>') + '답장은 AI에게 보내서 판정해요. 진짜 이름, 연락처, 주소는 쓰지 마세요. 대화 내용은 저장하지 않아요.</p></div></div>';
       $('#cgBack').onclick = cast; top(); offBind();
       $('#cgTimer').onchange = function () { S.noTimer = !this.checked; keep(); };
       if (api.test) {
@@ -105,7 +105,10 @@
 
     /* ---------- 자유 대화 ---------- */
     function today() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }   // 기기끼리 날짜를 견주므로 두 자리로 맞춘다
-    function freeLeft() { return S.free.day === today() ? Math.max(0, R.FREE_DAY - S.free.n) : R.FREE_DAY; }
+    function left(c, max) { return c.day === today() ? Math.max(0, max - c.n) : max; }
+    function freeLeft() { return left(S.free, R.FREE_DAY); }
+    function judgeLeft() { return left(S.judge, R.JUDGE_DAY); }
+    function judged() { S.judge = { day: today(), n: (S.judge.day === today() ? S.judge.n : 0) + 1 }; keep(); }
     function freeTalk(p, back) {
       delete el.dataset.who;
       var g = screen({ name: '자유 대화', scenes: [], seconds: 0 }, -1, p, back);
@@ -128,6 +131,7 @@
 
     /* ---------- 대화 화면 ---------- */
     function play(n) {
+      if (!judgeLeft()) { home(); return; }   // 하던 단계는 60번을 넘어도 끝까지 할 수 있다
       var st = who.stages[n], g = screen(st, n);
       face('calm'); meter(); $('#cgHint').disabled = true;
       raf = setInterval(tick, 250);
@@ -238,7 +242,7 @@
       msg(esc(errText(e)));
     }
     function judge(g, t, again) {
-      wait(g, function (ask) { return R.judge(ask, who, g.st, g.i, t.hist, t.text, again); }).then(function (v) {
+      wait(g, function (ask) { return R.judge(function (p) { return ask(p).then(function (t) { judged(); return t; }); }, who, g.st, g.i, t.hist, t.text, again); }).then(function (v) {
         if (g.dead) return;
         t.v = v; t.s = R.score(g.st, v, t.late, t.example); g.aff = R.clamp(t.before + t.s.delta); meter();
         face(t.s.loss >= 8 ? 'worry' : v.warm ? 'happy' : t.s.loss ? 'calm' : 'shy');
