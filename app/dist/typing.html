@@ -3021,7 +3021,7 @@ window.JP_LEVELS = {
   function sfxVol() { var v = S.settings.vol; return (v === undefined ? 60 : v) / 100; }
   function actx() {
     if (!AC) { var C = window.AudioContext || window.webkitAudioContext; if (!C) return null; AC = new C(); }
-    if (AC.state === 'suspended') AC.resume();
+    if (AC.state !== 'running' && AC.state !== 'closed') { var p = AC.resume(); if (p && p.catch) p.catch(function () { }); }   // 아이폰은 다른 앱에 다녀오면 interrupted가 된다
     return AC;
   }
   // 음 하나: 주파수(f), 시작(t초 뒤), 길이(d), 파형, 크기, 끝 주파수(미끄러짐)
@@ -3107,6 +3107,19 @@ window.JP_LEVELS = {
   // 연습 입력칸에서 칠 때 키보드 소리(누를 때 + 뗄 때). 꾹 눌러 반복되는 건 소리 내지 않는다
   function typingField(t) { return t && t.tagName === 'INPUT' && t.type === 'text' && /^(typeIn|kIn|ltIn|gIn|mIn|qIn)$/.test(t.id); }
   function keyKind(e) { return e.key === ' ' || e.code === 'Space' ? 'key-space' : e.key === 'Enter' ? 'key-enter' : e.key === 'Backspace' ? 'key-back' : 'key'; }
+  // 폰 자판은 글자 키를 'Unidentified'로만 알려 주거나 아예 알리지 않는다. 그때는 글자가 들어온 순간(input)에 소리를 낸다.
+  var KNOWN_AT = -1e9, TAP_AT = -1e9;
+  document.addEventListener('keydown', function (e) {
+    if (typingField(e.target)) KNOWN_AT = !e.key || e.key === 'Unidentified' ? -1e9 : performance.now();
+  }, true);
+  document.addEventListener('input', function (e) {
+    var now = performance.now(), t = e.inputType || '';
+    if (!typingField(e.target) || now - KNOWN_AT < 300 || now - TAP_AT < 40) return;   // 이미 소리를 낸 키, 한 번 눌러 두 번 오는 신호
+    TAP_AT = now;
+    sfx(/^delete/.test(t) ? 'key-back' : e.data === ' ' || e.data === '\u3000' ? 'key-space' : 'key');
+  }, true);
+  // 폰은 화면을 직접 건드린 순간에만 소리를 켤 수 있어서, 자판이 뜨기 전에 미리 켜 둔다
+  ['touchend', 'click'].forEach(function (n) { document.addEventListener(n, function () { if (sfxOn() && (!AC || AC.state !== 'running')) actx(); }, true); });
   document.addEventListener('keydown', function (e) {
     if (!typingField(e.target) || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key.length === 1 || e.key === 'Process' || e.key === 'Backspace' || e.key === 'Enter') sfx(keyKind(e));
