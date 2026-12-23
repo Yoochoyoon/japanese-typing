@@ -765,7 +765,8 @@
     view.innerHTML =
       '<div class="prac"><div class="ptop"><div class="wp"><div class="lab2">현재 연습</div>' + left +
       (write ? '<span>뜻 → 일본어 (한자 기준)</span>' :
-        '<label><input type="checkbox" id="furi"' + (S.settings.furigana ? ' checked' : '') + '> 후리가나 보이기</label>') + '</div>' +
+        '<label><input type="checkbox" id="furi"' + (S.settings.furigana ? ' checked' : '') + '> 후리가나 보이기</label>') +
+      (canSkipMeaning() ? '<label><input type="checkbox" id="askM"' + (S.settings.meaning !== false ? ' checked' : '') + '> 뜻 쓰기</label>' : '') + '</div>' +
       '<div class="board"><div class="bars">' +
       '<span class="lab">진행도</span><div class="bar2"><i id="bdProg"></i></div><span id="bdProgT"></span>' +
       '<span class="lab">타수</span><div class="bar2"><i id="bdCpm"></i></div><span id="bdCpmT"></span>' +
@@ -793,7 +794,7 @@
     updateGoal(); updateTarget(); bindWordEvents();
     if (write) { $('#textJp').classList.add('plain'); $('#textJp').innerHTML = '<span style="font-size:13px;color:var(--muted)">이 뜻을 일본어로 쓰세요 ▸ </span>' + esc(c.meanings[0]); }
     else renderText();
-    var inp = $('#typeIn'); inp.focus();
+    var inp = $('#typeIn'); moveInput(inp, P.leak); P.leak = '';   // 폰 자판이 앞 문장의 글자를 옮겨 오면 채점하기 전에 지운다
     // 컴퓨터의 IME는 조합 중에 input 이벤트를 주고 마지막에 한꺼번에 확정하므로, 시작 시각과 키 수는 keydown에서 센다.
     inp.addEventListener('keydown', function (e) {
       if (P.phase !== 'type' || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -814,6 +815,11 @@
     } else {
       $('#furi').onchange = function () { S.settings.furigana = this.checked; save(); updateTarget(); updateReadLine(); inp.focus(); };
     }
+    var am = $('#askM'); if (am) am.onchange = function () {
+      S.settings.meaning = this.checked; save();
+      if (!this.checked && P.phase === 'meaning') { typedOnly(); nextSentence(); }   // 뜻을 묻던 중에 끄면 바로 다음으로
+      else if (P.phase === 'type') inp.focus();
+    };
     var ts = $('#tagSel'); if (ts) ts.onchange = function () { P.tag = this.value; S.settings.level = P.tag; save(); buildQueue(); nextSentence(); };
     var wg = $('#wgSel'); if (wg) wg.onchange = function () { P.wgroup = this.value; S.settings.wgroup = P.wgroup; save(); startWordSession(); };
     updateBoard(); requestAnimationFrame(keepInputVisible);
@@ -975,8 +981,24 @@
     if (!perfect) aiExplainBind(unknown ? '(입력하지 못함)' : $('#typeIn').value, c.text);
     $('#nextBtn').onclick = nextSentence; $('#nextBtn').focus(); requestAnimationFrame(keepInputVisible);
   }
+  /* 뜻 쓰기 끄기: 짧은 글·낱말 연습에서 타자만 이어서 친다. 복습은 기억을 확인하는 곳이라 늘 뜻을 묻는다. */
+  function canSkipMeaning() { return !!P && !P.due && (P.mode === 'practice' || P.mode === 'word'); }
+  function askMeaning() { return S.settings.meaning !== false || !canSkipMeaning(); }
+  // 뜻을 묻지 않고 한 문장을 끝낸다. 뜻을 확인하지 않았으므로 맞게 쳐도 복습 간격은 늘리지 않고, 틀리게 쳤을 때만 내일 복습에 넣는다.
+  function typedOnly() {
+    if (P.phase === 'done') return;
+    P.phase = 'done'; P.grading = null;
+    var c = P.cur, r = P.res, good = r.correct === r.total;
+    S.history.push({ day: dayKey(), id: c.id, keys: r.keys, ms: Math.round(r.ms), ok: r.correct, total: r.total, first: good, unknown: false, dir: P.mode === 'word' ? 'word' : undefined });
+    if (P.mode === 'word') {
+      var s = P.sess; s.n++; s.keys += r.keys; s.ms += r.ms; s.correct += r.correct; s.total += r.total;
+      if (good) s.good++; else wordMiss();
+    } else if (!good) scheduleSentence(c.id, false);
+    save(); updateGoal(); updateDueBadge();
+  }
   function finishTyping(arr, b) {
     if (P.mode === 'write') { finishWrite(arr, b, false); return; }
+    var ask = askMeaning();
     P.phase = 'meaning';
     var keys = Math.max(P.keys, P.kd || 0, 1);
     // 시작 시각을 못 잡았거나 너무 짧으면(붙여넣기 등) 분당 600타를 넘지 않도록 시간을 보정한다.
@@ -984,10 +1006,20 @@
     var al = align(arr, b.c), ok = al.matches, total = b.c.length + al.ins;   // 덧붙인 글자는 감점
     recordChars(al, b);
     P.res = { ms: ms, keys: keys, correct: ok, total: total };
-    var inp = $('#typeIn'), left = inp.value; if (NARROW) inp.blur(); inp.disabled = true;
+    var inp = $('#typeIn'), left = inp.value;
+    if (!ask && ok === total) { sfx('ok'); typedOnly(); P.leak = left; nextSentence(); return; }   // 맞게 치면 자판을 내리지 않고 바로 다음으로
+    if (NARROW) inp.blur(); inp.disabled = true;
     updateTarget();
     var cpm = Math.round(P.keys / (ms / 60000)), acc = Math.round(ok / total * 100);
     sfx(ok < total ? 'bad' : 'ok');
+    if (!ask) {   // 틀린 곳을 볼 수 있게 멈춘다
+      typedOnly();
+      $('#stage').innerHTML = '<div class="msg">타수 <b>' + cpm + '</b> · 정확도 <b>' + acc + '%</b></div>' + aiExplainHtml() +
+        '<div class="row"><button class="btn primary" id="nextBtn">다음<span class="pc"> 문장 (Enter)</span></button></div>';
+      aiExplainBind(inp.value, b.m === 'text' ? P.cur.text : P.cur.reading);
+      $('#nextBtn').onclick = nextSentence; $('#nextBtn').focus(); requestAnimationFrame(keepInputVisible);
+      return;
+    }
     $('#stage').innerHTML =
       '<div class="msg">타수 <b>' + cpm + '</b> · 정확도 <b>' + acc + '%</b></div>' + (ok < total ? aiExplainHtml() : '') +
       '<label class="f" style="margin:0">뜻을 한국어로 입력하세요' +
@@ -2427,6 +2459,7 @@
     view.innerHTML = '<div class="grid" style="grid-template-columns:1fr 1fr"><div>' + accountCardHtml() +
       '<div class="card" style="margin-top:16px"><h2>연습</h2><div style="display:grid;gap:8px">' +
       '<label class="row" style="justify-content:space-between"><span>채점 기준</span><select id="sGrade" style="width:auto"><option value="kanji"' + (st.grade === 'kanji' ? ' selected' : '') + '>한자까지 채점</option><option value="kana"' + (st.grade === 'kana' ? ' selected' : '') + '>가나로 채점</option></select></label>' +
+      '<label class="row"><input type="checkbox" id="sMean"' + (st.meaning !== false ? ' checked' : '') + '> 친 뒤에 뜻 쓰기 (짧은 글·낱말)</label>' +
       num('sTcpm', '목표 타수', st.tcpm || 150, 100, 800, '타') + num('sTacc', '목표 정확도', st.tacc || 95, 80, 100, '%') +
       num('sGoal', '하루 목표', st.goal, 1, 200, '문장') + num('sKanaN', '자리 연습 1회', st.kanaN || 40, 10, 120, '글자') + num('sWordN', '낱말 연습 1회', st.wordN || 20, 5, 120, '낱말') +
       '<p class="hint">목표 타수·정확도를 넘기면 자리 연습 다음 단계가 열리고, 정보창 막대 색이 바뀌어요. 폰에서는 정확도만 넘기면 열려요.</p></div></div></div>' +
@@ -2442,6 +2475,7 @@
     }
     clampSet('sTcpm', 'tcpm', 100, 800, 150); clampSet('sTacc', 'tacc', 80, 100, 95); clampSet('sGoal', 'goal', 1, 200, 10);
     clampSet('sKanaN', 'kanaN', 10, 120, 40); clampSet('sWordN', 'wordN', 5, 120, 20);
+    $('#sMean').onchange = function () { S.settings.meaning = this.checked; save(); };
     $('#sGrade').onchange = function () { S.settings.grade = this.value; save(); };
     $('#sHover').onchange = function () { S.settings.hoverSound = this.checked; save(); hoverEl = null; };
     $('#sKey').onchange = function () { S.settings.keySound = this.checked; save(); sfx('key'); };
