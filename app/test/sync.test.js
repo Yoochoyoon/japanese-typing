@@ -49,6 +49,10 @@ ok('오래된 기록 묶기: 합계는 같고, 묶은 기기와 안 묶은 기�
   });
   var mixed = st({ history: c.concat(old) }); assert.equal(tot(Merge.merge(mixed, folded, null).history), 4);   // 예전 버전이 낱개를 되살린 경우
 });
+ok('캐릭터 사진: 한쪽에서 넣은 것은 옮겨 가고, 지운 것은 되살아나지 않는다', function () {
+  var b = st({ settings: { goal: 10, face_sad: 'A' } }), l = st({ settings: { goal: 10, face_happy: 'B' } }), r = st({ settings: { goal: 20, face_sad: 'A' } });
+  assert.deepEqual(Merge.merge(l, r, b).settings, { goal: 20, face_happy: 'B' });
+});
 ok('쓰지 않은 기기는 원격을 그대로', function () { var r = st({ sentences: [] }), l = st({ sentences: [sen('s', '水')] }); delete l.updatedAt; assert.ok(Merge.same(Merge.merge(l, r, null), r)); });
 
 /* ----- 기기 흉내 ----- */

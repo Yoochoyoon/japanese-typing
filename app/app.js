@@ -839,7 +839,7 @@
   }
   function moodOf(acc, cpm, started) {
     if (!started) return 'ok';
-    if (acc >= tacc()) return cpm >= tcpm() * 0.8 || cpm === 0 ? 'happy' : 'ok';
+    if (acc >= tacc()) return NARROW || cpm >= tcpm() * 0.8 || cpm === 0 ? 'happy' : 'ok';   // 폰 자판은 느리므로 정확도만 본다
     return acc >= 80 ? 'ok' : 'sad';
   }
   function setFace(m) {
@@ -847,7 +847,52 @@
     f.dataset.m = m; f.innerHTML = faceSvg(m);
   }
   // 직접 그린 캐릭터 (웃음 / 보통 / 울상)
+  /* 표정마다 내 사진: 설정에 작은 정사각형 JPEG(약 10KB)로 넣어 두므로 다른 기록처럼 계정에 맞춰진다 */
+  var FACES = [['happy', '웃음', '잘 치고 있을 때'], ['ok', '보통', '시작 전, 조금 틀렸을 때'], ['sad', '울상', '정확도가 80%보다 낮을 때']];
+  function facePhoto(m) { var p = S.settings['face_' + m]; return typeof p === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(p) ? p : ''; }
+  function shrinkPhoto(file) {
+    return new Promise(function (ok, bad) {
+      var url = URL.createObjectURL(file), im = new Image();
+      im.onerror = function () { URL.revokeObjectURL(url); bad(new Error('image')); };
+      im.onload = function () {
+        try {
+          var N = 192, w = im.naturalWidth, h = im.naturalHeight, k = Math.min(w, h), cv = document.createElement('canvas'), g = cv.getContext('2d');
+          if (!k) throw new Error('empty');
+          cv.width = cv.height = N; g.fillStyle = '#fffdf6'; g.fillRect(0, 0, N, N); g.imageSmoothingQuality = 'high';
+          g.drawImage(im, (w - k) / 2, (h - k) * .3, k, k, 0, 0, N, N);   // 세로 사진은 얼굴이 위쪽에 있는 때가 많다
+          var out = '', q = .85;
+          do { out = cv.toDataURL('image/jpeg', q); q -= .15; } while (out.length > 20000 && q > .3);
+          ok(out);
+        } catch (e) { bad(e); }
+        URL.revokeObjectURL(url);
+      };
+      im.src = url;
+    });
+  }
+  function faceCardHtml() {
+    return '<div class="card" style="margin-top:16px"><h2>캐릭터</h2><div class="faces">' + FACES.map(function (f) {
+      return '<div class="fslot"><div class="face">' + faceSvg(f[0]) + '</div><b>' + f[1] + '</b><span class="hint">' + f[2] + '</span>' +
+        '<label class="btn sm">바꾸기<input type="file" accept="image/*" data-face="' + f[0] + '" aria-label="' + f[1] + ' 표정 사진 고르기"></label>' +
+        (facePhoto(f[0]) ? '<button class="btn sm" type="button" data-unface="' + f[0] + '">기본으로</button>' : '') + '</div>';
+    }).join('') + '</div><p class="hint">사진은 가운데를 정사각형으로 잘라 작게 저장해요. 고르지 않은 표정은 기본 캐릭터가 나와요. 로그인했다면 내 계정에만 저장되고 다른 기기에도 똑같이 나와요.</p></div>';
+  }
+  function bindFaces() {
+    view.querySelectorAll('[data-face]').forEach(function (i) {
+      i.onchange = function () {
+        var f = i.files && i.files[0]; if (!f) return;
+        shrinkPhoto(f).then(function (d) {
+          S.settings['face_' + i.dataset.face] = d; save(); toast('캐릭터 사진을 바꿨어요.'); redrawFaces();
+        }, function () { i.value = ''; toast('이 사진은 열 수 없어요. 다른 사진(JPG, PNG)을 골라 주세요.'); });
+      };
+    });
+    view.querySelectorAll('[data-unface]').forEach(function (b) { b.onclick = function () { delete S.settings['face_' + b.dataset.unface]; save(); redrawFaces(); }; });
+  }
+  function redrawFaces() {   // 설정 화면의 스크롤 위치를 지키려고 이 카드만 다시 그린다
+    var c = $('.faces'); if (!c) return; c = c.closest('.card'); c.insertAdjacentHTML('afterend', faceCardHtml()); c.remove(); bindFaces();
+  }
   function faceSvg(m) {
+    var photo = facePhoto(m);
+    if (photo) return '<img src="' + photo + '" alt="' + (m === 'happy' ? '잘하고 있어요' : m === 'sad' ? '정확도가 낮아요' : '보통') + '">';
     var eyes = m === 'happy'
       ? '<path d="M31 50 q5 -6 10 0 M55 50 q5 -6 10 0" stroke="#2b1d0e" stroke-width="3" fill="none" stroke-linecap="round"/>'
       : '<circle cx="36" cy="50" r="4" fill="#2b1d0e"/><circle cx="60" cy="50" r="4" fill="#2b1d0e"/><circle cx="37.5" cy="48.5" r="1.3" fill="#fff"/><circle cx="61.5" cy="48.5" r="1.3" fill="#fff"/>';
@@ -2468,7 +2513,7 @@
       '<label class="row"><input type="checkbox" id="sKey"' + (st.keySound !== false ? ' checked' : '') + '> 칠 때 키보드 소리</label>' +
       '<label class="row pc"><input type="checkbox" id="sHover"' + (st.hoverSound !== false ? ' checked' : '') + '> 마우스를 올릴 때 소리</label>' +
       '<p class="hint">소리와 음악은 처음 화면 위쪽의 🔊 · ♪ 버튼으로 켜고 꺼요.</p></div></div>' +
-      aiCardHtml() + installCardHtml() + '</div></div>';
+      faceCardHtml() + aiCardHtml() + installCardHtml() + '</div></div>';
     function clampSet(id, key, min, max, def) {
       $('#' + id).onchange = function () { var v = Math.max(min, Math.min(max, parseInt(this.value, 10) || def)); this.value = v; S.settings[key] = v; save(); };
     }
@@ -2481,7 +2526,7 @@
     $('#sVol').onchange = function () { S.settings.vol = +this.value; save(); sfx('ok'); };
     $('#sBgmVol').oninput = function () { S.settings.bgmVol = +this.value; bgmSetVol(); };
     $('#sBgmVol').onchange = function () { S.settings.bgmVol = +this.value; save(); };
-    bindAccount(); bindInstall();
+    bindAccount(); bindInstall(); bindFaces();
     var ai = $('#aiAuto'); if (ai) ai.onchange = function () { S.settings.ai = this.checked; save(); };
   }
 
