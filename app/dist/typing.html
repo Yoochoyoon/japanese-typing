@@ -2567,6 +2567,30 @@ window.JP_LEVELS = {
   function clone(v) { return v === undefined ? v : JSON.parse(JSON.stringify(v)); }
   function own(o, k) { return o && Object.prototype.hasOwnProperty.call(o, k) ? o[k] : undefined; }
 
+  /* 오래된 연습 기록은 하루 한 줄({day, sum: 문장 수, keys, ms, ok, total})로 묶는다.
+     계정 문서는 1MB까지라서 한 문장씩 계속 쌓으면 몇 달 뒤 동기화가 멈춘다. */
+  var KEEP_DAYS = 14;
+  function sumDay(day, rows) {
+    var raw = { day: day, sum: 0, keys: 0, ms: 0, ok: 0, total: 0 }, best = null;
+    rows.forEach(function (h) {
+      if (h.sum) { if (!best || h.sum > best.sum) best = h; return; }
+      raw.sum++; raw.ok += h.ok || 0; raw.total += h.total || 0;
+      if (h.ms > 0 && h.keys / (h.ms / 60000) <= 1500) { raw.keys += h.keys; raw.ms += h.ms; }   // 통계 화면과 같은 기준
+    });
+    return best && best.sum >= raw.sum ? best : raw;   // 같은 날의 합계와 낱개는 같은 기록이므로 더하지 않고 많은 쪽을 쓴다
+  }
+  function foldDays(list, want) {
+    var days = {}, out = [];
+    (list || []).forEach(function (h) { if (want(h.day)) (days[h.day] = days[h.day] || []).push(h); else out.push(h); });
+    var sums = Object.keys(days).sort().map(function (d) { return sumDay(d, days[d]); });
+    return sums.length ? sums.concat(out) : list || [];
+  }
+  function compact(list, now) {
+    var d = new Date(now || Date.now()); d.setDate(d.getDate() - KEEP_DAYS);
+    var cut = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+    return foldDays(list, function (day) { return day < cut; });
+  }
+
   function merge(local, remote, base) {
     if (!remote) return clone(local);
     if (!local || (!local.updatedAt && !(local.history || []).length)) return clone(remote);   // 아직 쓰지 않은 기기
@@ -2627,7 +2651,14 @@ window.JP_LEVELS = {
     out.vocab = list(local.vocab, remote.vocab, base.vocab, laterDue);
     out.longTexts = list(local.longTexts, remote.longTexts, base.longTexts, newer);
     // 연습 기록은 쌓이기만 하므로 양쪽을 더한다
-    var left = {};
+    var summed = {}, left = {};
+    [local, remote].forEach(function (s) { (s.history || []).forEach(function (h) { if (h.sum) summed[h.day] = 1; }); });
+    function isSum(day) { return own(summed, day) === 1; }
+    if (Object.keys(summed).length) {   // 한쪽이라도 묶은 날은 양쪽 다 묶어서 많은 쪽 하나만 남긴다
+      var L = foldDays(local.history, isSum), R = foldDays(remote.history, isSum);
+      remote.history = foldDays(R.concat(L.filter(function (h) { return h.sum; })), isSum);
+      local.history = L.filter(function (h) { return !h.sum; });
+    }
     (remote.history || []).forEach(function (h) { var k = canon(h); left[k] = (left[k] || 0) + 1; });
     out.history = (remote.history || []).concat((local.history || []).filter(function (h) { var k = canon(h); if (left[k]) { left[k]--; return false; } return true; }))
       .map(function (h, i) { return [h, i]; }).sort(function (a, b) { return a[0].day < b[0].day ? -1 : a[0].day > b[0].day ? 1 : a[1] - b[1]; }).map(function (x) { return x[0]; });
@@ -2658,7 +2689,7 @@ window.JP_LEVELS = {
   }
   // 저장 시각을 빼고 내용이 같은가
   function same(a, b) { a = clone(a) || {}; b = clone(b) || {}; delete a.updatedAt; delete b.updatedAt; return eq(a, b); }
-  root.Merge = { merge: merge, same: same };
+  root.Merge = { merge: merge, same: same, compact: compact };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.Merge;
 })(typeof window !== 'undefined' ? window : this);
 
@@ -2811,7 +2842,7 @@ window.JP_LEVELS = {
         body: JSON.stringify({ prompt: prompt, json: !!json }) });
     }).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (d) {
-        if (!r.ok) throw { message: d.error || 'AI 호출에 실패했어요.', code: r.status === 429 ? 'rate_limited' : undefined };
+        if (!r.ok) throw { message: d.error || 'AI 호출에 실패했어요.' };   // 하루 한도 같은 안내는 서버가 보낸 문구를 그대로 보여 준다
         return d.text;
       });
     }, function () { throw { message: '인터넷 연결을 확인해 주세요.' }; });
@@ -2889,6 +2920,7 @@ window.JP_LEVELS = {
   function fresh() { return { sentences: SEED.map(function (x) { return mk.apply(null, x); }), wrong: {}, history: [], settings: { furigana: true, goal: 10 } }; }
   function fill(S) {
     S.longTexts = S.longTexts || []; S.longStats = S.longStats || {}; S.wrong = S.wrong || {}; S.history = S.history || []; S.settings = S.settings || { furigana: true, goal: 10 }; S.vocab = S.vocab || [];
+    if (window.Merge) S.history = Merge.compact(S.history);   // 2주 지난 기록은 하루 한 줄로
     S.chars = S.chars || {};   // 한자별 기록: { 글자: {seen: 연습 횟수, miss: 틀린 횟수, ok: 틀린 뒤 연속 정답 수, last: 마지막 날짜} }
     S.srs = S.srs || {};       // 문장 간격 반복: { 문장id: {box: 0~4, due: 'YYYY-MM-DD'} }
     S.settings.grade = S.settings.grade || 'kanji';   // 'kanji': 한자 포함 원문 기준으로 채점(학습용), 'kana': 가나 기준(타자용)
@@ -4365,10 +4397,10 @@ window.JP_LEVELS = {
     var H = S.history, days = [], i, d, k;
     function valid(h) { return h.ms > 0 && h.keys / (h.ms / 60000) <= 1500; }
     for (i = 13; i >= 0; i--) { d = new Date(); d.setDate(d.getDate() - i); k = dayKey(d); days.push(k); }
-    var agg = {}; H.forEach(function (h) { var a = agg[h.day] || (agg[h.day] = { n: 0, keys: 0, ms: 0, ok: 0, total: 0 }); a.n++; a.ok += h.ok; a.total += h.total; if (valid(h)) { a.keys += h.keys; a.ms += h.ms; } });
+    var agg = {}; H.forEach(function (h) { var a = agg[h.day] || (agg[h.day] = { n: 0, keys: 0, ms: 0, ok: 0, total: 0 }); a.n += h.sum || 1; a.ok += h.ok; a.total += h.total; if (valid(h)) { a.keys += h.keys; a.ms += h.ms; } });
     function cpm(a) { return a && a.ms ? Math.round(a.keys / (a.ms / 60000)) : 0; }
     function acc(a) { return a && a.total ? Math.round(a.ok / a.total * 100) : 0; }
-    var all = { keys: 0, ms: 0, ok: 0, total: 0 }; H.forEach(function (h) { all.ok += h.ok; all.total += h.total; if (valid(h)) { all.keys += h.keys; all.ms += h.ms; } });
+    var all = { n: 0, keys: 0, ms: 0, ok: 0, total: 0 }; H.forEach(function (h) { all.n += h.sum || 1; all.ok += h.ok; all.total += h.total; if (valid(h)) { all.keys += h.keys; all.ms += h.ms; } });
     // 연속 학습일: 오늘 기록이 없으면 어제부터 센다
     var streak = 0; d = new Date(); if (!agg[dayKey(d)]) d.setDate(d.getDate() - 1);
     while (agg[dayKey(d)]) { streak++; d.setDate(d.getDate() - 1); }
@@ -4391,7 +4423,7 @@ window.JP_LEVELS = {
       '<div class="hint" style="margin-top:6px">목표는 환경 설정에서 바꿔요.</div></div>' +
       '<div class="stat"><div class="muted">연속 학습일</div><div class="n">' + streak + '일</div></div>' +
       '<div class="stat"><div class="muted">전체 평균 타수</div><div class="n">' + cpm(all) + '</div><div class="muted">분당 키 입력 수</div></div>' +
-      '<div class="stat"><div class="muted">전체 평균 정확도</div><div class="n">' + acc(all) + '%</div><div class="muted">총 ' + H.length + '문장 연습</div></div></div>' +
+      '<div class="stat"><div class="muted">전체 평균 정확도</div><div class="n">' + acc(all) + '%</div><div class="muted">총 ' + all.n + '문장 연습</div></div></div>' +
       weakCardHtml() +
       '<div class="card" style="margin-bottom:16px"><h2>하루 연습 문장 수 (최근 14일)</h2>' + chart(ns, Math.max(goal, Math.max.apply(null, ns)), goal, '') + '<div class="hint">점선은 하루 목표예요.</div></div>' +
       '<div class="grid"><div class="card"><h2>일별 타수</h2>' + chart(cs, Math.max.apply(null, cs), 0, '') + '</div>' +

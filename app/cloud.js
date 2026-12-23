@@ -145,7 +145,7 @@
         body: JSON.stringify({ prompt: prompt, json: !!json }) });
     }).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (d) {
-        if (!r.ok) throw { message: d.error || 'AI 호출에 실패했어요.', code: r.status === 429 ? 'rate_limited' : undefined };
+        if (!r.ok) throw { message: d.error || 'AI 호출에 실패했어요.' };   // 하루 한도 같은 안내는 서버가 보낸 문구를 그대로 보여 준다
         return d.text;
       });
     }, function () { throw { message: '인터넷 연결을 확인해 주세요.' }; });

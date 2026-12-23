@@ -49,6 +49,7 @@
   function fresh() { return { sentences: SEED.map(function (x) { return mk.apply(null, x); }), wrong: {}, history: [], settings: { furigana: true, goal: 10 } }; }
   function fill(S) {
     S.longTexts = S.longTexts || []; S.longStats = S.longStats || {}; S.wrong = S.wrong || {}; S.history = S.history || []; S.settings = S.settings || { furigana: true, goal: 10 }; S.vocab = S.vocab || [];
+    if (window.Merge) S.history = Merge.compact(S.history);   // 2주 지난 기록은 하루 한 줄로
     S.chars = S.chars || {};   // 한자별 기록: { 글자: {seen: 연습 횟수, miss: 틀린 횟수, ok: 틀린 뒤 연속 정답 수, last: 마지막 날짜} }
     S.srs = S.srs || {};       // 문장 간격 반복: { 문장id: {box: 0~4, due: 'YYYY-MM-DD'} }
     S.settings.grade = S.settings.grade || 'kanji';   // 'kanji': 한자 포함 원문 기준으로 채점(학습용), 'kana': 가나 기준(타자용)
@@ -1525,10 +1526,10 @@
     var H = S.history, days = [], i, d, k;
     function valid(h) { return h.ms > 0 && h.keys / (h.ms / 60000) <= 1500; }
     for (i = 13; i >= 0; i--) { d = new Date(); d.setDate(d.getDate() - i); k = dayKey(d); days.push(k); }
-    var agg = {}; H.forEach(function (h) { var a = agg[h.day] || (agg[h.day] = { n: 0, keys: 0, ms: 0, ok: 0, total: 0 }); a.n++; a.ok += h.ok; a.total += h.total; if (valid(h)) { a.keys += h.keys; a.ms += h.ms; } });
+    var agg = {}; H.forEach(function (h) { var a = agg[h.day] || (agg[h.day] = { n: 0, keys: 0, ms: 0, ok: 0, total: 0 }); a.n += h.sum || 1; a.ok += h.ok; a.total += h.total; if (valid(h)) { a.keys += h.keys; a.ms += h.ms; } });
     function cpm(a) { return a && a.ms ? Math.round(a.keys / (a.ms / 60000)) : 0; }
     function acc(a) { return a && a.total ? Math.round(a.ok / a.total * 100) : 0; }
-    var all = { keys: 0, ms: 0, ok: 0, total: 0 }; H.forEach(function (h) { all.ok += h.ok; all.total += h.total; if (valid(h)) { all.keys += h.keys; all.ms += h.ms; } });
+    var all = { n: 0, keys: 0, ms: 0, ok: 0, total: 0 }; H.forEach(function (h) { all.n += h.sum || 1; all.ok += h.ok; all.total += h.total; if (valid(h)) { all.keys += h.keys; all.ms += h.ms; } });
     // 연속 학습일: 오늘 기록이 없으면 어제부터 센다
     var streak = 0; d = new Date(); if (!agg[dayKey(d)]) d.setDate(d.getDate() - 1);
     while (agg[dayKey(d)]) { streak++; d.setDate(d.getDate() - 1); }
@@ -1551,7 +1552,7 @@
       '<div class="hint" style="margin-top:6px">목표는 환경 설정에서 바꿔요.</div></div>' +
       '<div class="stat"><div class="muted">연속 학습일</div><div class="n">' + streak + '일</div></div>' +
       '<div class="stat"><div class="muted">전체 평균 타수</div><div class="n">' + cpm(all) + '</div><div class="muted">분당 키 입력 수</div></div>' +
-      '<div class="stat"><div class="muted">전체 평균 정확도</div><div class="n">' + acc(all) + '%</div><div class="muted">총 ' + H.length + '문장 연습</div></div></div>' +
+      '<div class="stat"><div class="muted">전체 평균 정확도</div><div class="n">' + acc(all) + '%</div><div class="muted">총 ' + all.n + '문장 연습</div></div></div>' +
       weakCardHtml() +
       '<div class="card" style="margin-bottom:16px"><h2>하루 연습 문장 수 (최근 14일)</h2>' + chart(ns, Math.max(goal, Math.max.apply(null, ns)), goal, '') + '<div class="hint">점선은 하루 목표예요.</div></div>' +
       '<div class="grid"><div class="card"><h2>일별 타수</h2>' + chart(cs, Math.max.apply(null, cs), 0, '') + '</div>' +

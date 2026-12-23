@@ -35,6 +35,20 @@ ok('같은 기록을 다시 합쳐도 늘지 않는다', function () {
   var a = st({ history: [h('x'), h('x'), h('z', '2026-11-01')], vocab: [voc('a', '猫')] }), r = st({ history: [h('y')] });
   var m = Merge.merge(a, r, null); assert.equal(m.history.length, 4); assert.ok(Merge.same(Merge.merge(a, m, null), m)); assert.ok(Merge.same(Merge.merge(m, m, a), m));
 });
+ok('오래된 기록 묶기: 합계는 같고, 묶은 기기와 안 묶은 기기를 합쳐도 두 번 세지 않는다', function () {
+  var now = new Date(2026, 11, 23).getTime(), old = [h('a', '2026-10-01'), h('b', '2026-10-01', 7), h('c', '2026-10-02')], rec = [h('d', '2026-12-20')];
+  var raw = st({ history: old.concat(rec) }), tot = function (l) { return l.reduce(function (n, x) { return n + (x.sum || 1); }, 0); };
+  var c = Merge.compact(raw.history, now); assert.equal(c.length, 3); assert.equal(tot(c), 4); assert.equal(c[0].keys, 12); assert.equal(c[0].ms, 2000);
+  assert.deepEqual(Merge.compact(c, now), c);
+  assert.equal(Merge.compact([h('e', '2026-12-09')], now)[0].id, 'e'); assert.ok(Merge.compact([h('e', '2026-12-08')], now)[0].sum);
+  var folded = st({ history: c }), extra = st({ history: raw.history.concat([h('f', '2026-12-21')]) });
+  [null, raw].forEach(function (b) {
+    [[folded, extra], [extra, folded]].forEach(function (p) {
+      var m = Merge.merge(p[0], p[1], b); assert.equal(tot(m.history), 5); assert.equal(m.history.length, 4); assert.ok(Merge.same(Merge.merge(m, m, m), m)); assert.ok(Merge.same(Merge.merge(raw, m, b), m));
+    });
+  });
+  var mixed = st({ history: c.concat(old) }); assert.equal(tot(Merge.merge(mixed, folded, null).history), 4);   // 예전 버전이 낱개를 되살린 경우
+});
 ok('쓰지 않은 기기는 원격을 그대로', function () { var r = st({ sentences: [] }), l = st({ sentences: [sen('s', '水')] }); delete l.updatedAt; assert.ok(Merge.same(Merge.merge(l, r, null), r)); });
 
 /* ----- 기기 흉내 ----- */

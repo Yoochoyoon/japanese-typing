@@ -12,6 +12,30 @@
   function clone(v) { return v === undefined ? v : JSON.parse(JSON.stringify(v)); }
   function own(o, k) { return o && Object.prototype.hasOwnProperty.call(o, k) ? o[k] : undefined; }
 
+  /* 오래된 연습 기록은 하루 한 줄({day, sum: 문장 수, keys, ms, ok, total})로 묶는다.
+     계정 문서는 1MB까지라서 한 문장씩 계속 쌓으면 몇 달 뒤 동기화가 멈춘다. */
+  var KEEP_DAYS = 14;
+  function sumDay(day, rows) {
+    var raw = { day: day, sum: 0, keys: 0, ms: 0, ok: 0, total: 0 }, best = null;
+    rows.forEach(function (h) {
+      if (h.sum) { if (!best || h.sum > best.sum) best = h; return; }
+      raw.sum++; raw.ok += h.ok || 0; raw.total += h.total || 0;
+      if (h.ms > 0 && h.keys / (h.ms / 60000) <= 1500) { raw.keys += h.keys; raw.ms += h.ms; }   // 통계 화면과 같은 기준
+    });
+    return best && best.sum >= raw.sum ? best : raw;   // 같은 날의 합계와 낱개는 같은 기록이므로 더하지 않고 많은 쪽을 쓴다
+  }
+  function foldDays(list, want) {
+    var days = {}, out = [];
+    (list || []).forEach(function (h) { if (want(h.day)) (days[h.day] = days[h.day] || []).push(h); else out.push(h); });
+    var sums = Object.keys(days).sort().map(function (d) { return sumDay(d, days[d]); });
+    return sums.length ? sums.concat(out) : list || [];
+  }
+  function compact(list, now) {
+    var d = new Date(now || Date.now()); d.setDate(d.getDate() - KEEP_DAYS);
+    var cut = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+    return foldDays(list, function (day) { return day < cut; });
+  }
+
   function merge(local, remote, base) {
     if (!remote) return clone(local);
     if (!local || (!local.updatedAt && !(local.history || []).length)) return clone(remote);   // 아직 쓰지 않은 기기
@@ -72,7 +96,14 @@
     out.vocab = list(local.vocab, remote.vocab, base.vocab, laterDue);
     out.longTexts = list(local.longTexts, remote.longTexts, base.longTexts, newer);
     // 연습 기록은 쌓이기만 하므로 양쪽을 더한다
-    var left = {};
+    var summed = {}, left = {};
+    [local, remote].forEach(function (s) { (s.history || []).forEach(function (h) { if (h.sum) summed[h.day] = 1; }); });
+    function isSum(day) { return own(summed, day) === 1; }
+    if (Object.keys(summed).length) {   // 한쪽이라도 묶은 날은 양쪽 다 묶어서 많은 쪽 하나만 남긴다
+      var L = foldDays(local.history, isSum), R = foldDays(remote.history, isSum);
+      remote.history = foldDays(R.concat(L.filter(function (h) { return h.sum; })), isSum);
+      local.history = L.filter(function (h) { return !h.sum; });
+    }
     (remote.history || []).forEach(function (h) { var k = canon(h); left[k] = (left[k] || 0) + 1; });
     out.history = (remote.history || []).concat((local.history || []).filter(function (h) { var k = canon(h); if (left[k]) { left[k]--; return false; } return true; }))
       .map(function (h, i) { return [h, i]; }).sort(function (a, b) { return a[0].day < b[0].day ? -1 : a[0].day > b[0].day ? 1 : a[1] - b[1]; }).map(function (x) { return x[0]; });
@@ -103,6 +134,6 @@
   }
   // 저장 시각을 빼고 내용이 같은가
   function same(a, b) { a = clone(a) || {}; b = clone(b) || {}; delete a.updatedAt; delete b.updatedAt; return eq(a, b); }
-  root.Merge = { merge: merge, same: same };
+  root.Merge = { merge: merge, same: same, compact: compact };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.Merge;
 })(typeof window !== 'undefined' ? window : this);
