@@ -2438,14 +2438,19 @@
       var x = pool[g.pi++ % pool.length], el = document.createElement('div');
       el.className = 'g-drop' + (o.mean ? ' mean' : ''); el.innerHTML = wordFace(x, o); gkInline(el);
       f.appendChild(el);
-      var w = el.offsetWidth, used = g.items.map(function (it) { return it.x; }), px, tries = 0;
-      do { px = 8 + Math.random() * Math.max(10, W - w - 16); } while (++tries < 8 && used.some(function (u) { return Math.abs(u - px) < 90; }));
-      var it = { d: x, el: el, x: px, y: -40 };
+      // 아직 위쪽에 있는 낱말과 가장 덜 겹치는 자리를 고른다
+      var w = el.offsetWidth, near = g.items.filter(function (it) { return it.y < 60; }), px = 8, bad = Infinity;
+      for (var k = 0; k < 14 && bad > 0; k++) {
+        var c = 8 + Math.random() * Math.max(10, W - w - 16), b = near.reduce(function (n, it) { return n + Math.max(0, Math.min(c + w, it.x + it.w) - Math.max(c, it.x) + 8); }, 0);
+        if (b < bad) { bad = b; px = c; }
+      }
+      var it = { d: x, el: el, x: px, y: -40, w: w };
       el.style.left = px + 'px'; el.style.transform = 'translateY(-40px)';
       g.items.push(it);
     }
-    function speed() { return (14 + g.lv * 4) * (NARROW ? H / 392 : 1); }               // 초당 내려오는 px(폰은 칸이 낮은 만큼 천천히)
-    function gap() { return Math.max(1400, 3400 - g.lv * 150); } // 새 낱말 간격(ms)
+    // 폰은 창이 작고 자판이 느려서 더 천천히, 드물게, 한 번에 네 낱말까지만 내려온다
+    function speed() { return NARROW ? (10 + g.lv * 2.5) * H / 392 : 14 + g.lv * 4; }   // 초당 내려오는 px(폰은 칸이 낮은 만큼 천천히)
+    function gap() { return NARROW ? Math.max(1500, 4800 - g.lv * 200) : Math.max(1400, 3400 - g.lv * 150); } // 새 낱말 간격(ms)
     g.check = function () {
       var raw = inp.raw(); if (!raw.trim()) return false;
       var best = null;
@@ -2466,7 +2471,8 @@
       var nh = NARROW ? f.clientHeight : H;                  // 자판이 오르내리면 칸 높이가 바뀐다
       if (nh > 60 && nh !== H) { g.items.forEach(function (it) { if (it.y > 0) it.y = it.y * nh / H; }); H = nh; }
       var dt = Math.min(0.05, (ts - g.last) / 1000); g.last = ts;
-      if (ts >= g.next) { spawn(); g.next = ts + gap(); }
+      if (NARROW && !g.items.length) g.next = Math.min(g.next, ts + 600);   // 다 맞혔으면 오래 기다리지 않게
+      if (ts >= g.next && !(NARROW && g.items.length >= 4)) { spawn(); g.next = ts + gap(); }
       for (var i = g.items.length - 1; i >= 0; i--) {
         var it = g.items[i]; it.y += speed() * dt;
         it.el.style.transform = 'translateY(' + Math.round(it.y) + 'px)';

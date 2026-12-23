@@ -509,7 +509,7 @@ html.m .toast { top: 12px; bottom: auto; width: max-content; }
 /* 놀이 화면: 보이는 높이에 딱 맞춰, 자판 바로 위까지 쓴다 */
 .tt.narrow .prac.game { gap: 6px; height: calc(var(--vvh, 100dvh) - 94px - var(--net, 0px)); min-height: 230px; }
 .tt.narrow.kbd .prac.game { height: calc(var(--vvh, 100dvh) - 16px - var(--net, 0px)); }
-.tt.narrow .prac.game .g-hud { order: 0; flex: none; justify-content: space-between; gap: 8px; margin: 0; padding: 4px 10px; font-size: 14px; white-space: nowrap; }
+.tt.narrow .prac.game .g-hud { display: flex; min-height: 0; order: 0; flex: none; justify-content: space-between; gap: 8px; margin: 0; padding: 4px 10px; font-size: 14px; white-space: nowrap; }
 .tt.narrow .prac.game .g-field { flex: 1; height: auto; min-height: 0; margin: 0; }
 .tt.narrow .prac.game .band { flex: none; margin: 0; }
 .tt.narrow .g-time .bar2 { width: 48px; }
